@@ -1,0 +1,20 @@
+# Build context is the repository root; keep it small and secret-free.
+.git
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+frontend/.next
+frontend/coverage
+backend/vendor
+backend/storage/logs/*
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/storage/app/private/*
+backend/database/*.sqlite
+backend/.phpunit.cache
+infra/data
+infra/backups
+docs
+**/*.log

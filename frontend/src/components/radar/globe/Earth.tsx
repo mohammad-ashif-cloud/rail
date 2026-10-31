@@ -50,8 +50,8 @@ const atmosphereFragment = /* glsl */ `
   varying vec3 vNormalW;
   varying vec3 vViewDir;
   void main() {
-    float intensity = pow(0.62 - dot(vNormalW, vViewDir), 3.0);
-    gl_FragColor = vec4(0.25, 0.65, 1.0, 1.0) * clamp(intensity, 0.0, 1.0) * 1.4;
+    float intensity = pow(clamp(0.72 - dot(vNormalW, vViewDir), 0.0, 1.0), 4.0);
+    gl_FragColor = vec4(0.22, 0.58, 1.0, 1.0) * intensity * 0.9;
   }
 `;
 
@@ -88,7 +88,7 @@ export function Earth() {
       <mesh material={earthMaterial} renderOrder={0}>
         <sphereGeometry args={[GLOBE_RADIUS, 96, 96]} />
       </mesh>
-      <mesh material={atmosphereMaterial} scale={1.16}>
+      <mesh material={atmosphereMaterial} scale={1.07}>
         <sphereGeometry args={[GLOBE_RADIUS, 64, 64]} />
       </mesh>
     </group>

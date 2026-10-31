@@ -1,0 +1,125 @@
+# RailVerse 3D — production stack (Ubuntu 24.04 VPS with Docker Engine + Compose plugin).
+# See docs/deployment.md. Run from the repository root:
+#   docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.production up -d --build
+#
+# Public ports: 80 and 443 (web) only. MySQL, Redis, php-fpm and Next.js stay internal.
+
+name: railverse-prod
+
+x-backend: &backend
+  build:
+    context: ..
+    dockerfile: infra/docker/php/Dockerfile
+    target: prod
+  image: railverse-backend:prod
+  env_file: ../backend/.env.production
+  environment:
+    DB_HOST: mysql
+    REDIS_HOST: redis
+  volumes:
+    - backend-storage:/var/www/backend/storage
+  depends_on:
+    mysql:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+services:
+  app:
+    <<: *backend
+
+  queue:
+    <<: *backend
+    command: ["sh", "-c", "php artisan optimize && exec php artisan queue:work redis --sleep=3 --tries=3 --max-time=3600"]
+
+  scheduler:
+    <<: *backend
+    command: ["sh", "-c", "php artisan optimize && exec php artisan schedule:work"]
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: infra/docker/frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_SITE_URL: https://${DOMAIN}
+        NEXT_PUBLIC_API_BASE_URL: https://${DOMAIN}/api/v1
+    image: railverse-frontend:prod
+    environment:
+      API_INTERNAL_URL: http://web:8080/api/v1
+    restart: unless-stopped
+    logging: *logging
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/docker/php/Dockerfile
+      target: web
+    image: railverse-web:prod
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certbot-www:/var/www/certbot:ro
+      - letsencrypt:/etc/letsencrypt:ro
+    depends_on:
+      - app
+      - frontend
+    restart: unless-stopped
+    logging: *logging
+
+  certbot:
+    image: certbot/certbot:v3.1.0
+    volumes:
+      - certbot-www:/var/www/certbot
+      - letsencrypt:/etc/letsencrypt
+    # Renewal loop; first issuance is a one-off command (docs/deployment.md).
+    entrypoint: ["sh", "-c", "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done"]
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      TZ: UTC
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" --no-auth-warning ping | grep PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  mysql-data:
+  redis-data:
+  backend-storage:
+  certbot-www:
+  letsencrypt:

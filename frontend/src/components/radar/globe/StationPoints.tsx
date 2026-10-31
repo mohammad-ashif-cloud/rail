@@ -19,8 +19,8 @@ const vertex = /* glsl */ `
     vVisible = aTraffic >= uMinTraffic ? 1.0 : 0.0;
     vTraffic = aTraffic;
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    float size = (1.6 + log(1.0 + aTraffic) * 0.75) * uPixelRatio;
-    gl_PointSize = vVisible * size * clamp(2.4 / -mv.z, 0.6, 3.0);
+    float size = (1.0 + log(1.0 + aTraffic) * 0.42) * uPixelRatio;
+    gl_PointSize = vVisible * size * clamp(1.5 / -mv.z, 0.6, 2.6);
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -34,8 +34,8 @@ const fragment = /* glsl */ `
     float d = length(c);
     if (d > 0.5) discard;
     float alpha = smoothstep(0.5, 0.2, d);
-    vec3 color = mix(vec3(0.45, 0.78, 0.95), vec3(0.92, 0.98, 1.0), clamp(log(1.0 + vTraffic) / 6.0, 0.0, 1.0));
-    gl_FragColor = vec4(color, alpha * 0.95);
+    vec3 color = mix(vec3(0.30, 0.62, 0.82), vec3(0.85, 0.95, 1.0), clamp(log(1.0 + vTraffic) / 6.5, 0.0, 1.0));
+    gl_FragColor = vec4(color, alpha * 0.8);
   }
 `;
 

@@ -1,14 +1,13 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, JetBrains_Mono, Sora } from 'next/font/google';
+// Self-hosted variable fonts (bundled from npm): no build-time download, no third-party request.
+import '@fontsource-variable/inter';
+import '@fontsource-variable/sora';
+import '@fontsource-variable/jetbrains-mono';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './globals.css';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from '@/lib/config';
-
-const display = Sora({ subsets: ['latin'], variable: '--font-display', display: 'swap' });
-const body = Inter({ subsets: ['latin'], variable: '--font-body', display: 'swap' });
-const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', display: 'swap' });
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -37,7 +36,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en-IN" data-bs-theme="dark" className={`${display.variable} ${body.variable} ${mono.variable}`}>
+    <html lang="en-IN" data-bs-theme="dark">
       <body>
         <a href="#main" className="visually-hidden-focusable">
           Skip to content

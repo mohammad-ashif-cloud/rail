@@ -25,7 +25,7 @@ export function TrainMarkers({ trains }: { trains: RadarTrain[] }) {
   const focusOn = useRadarStore((s) => s.focusOn);
   const capacity = Math.max(1, trains.length);
 
-  const geometry = useMemo(() => new THREE.SphereGeometry(0.0055, 10, 10), []);
+  const geometry = useMemo(() => new THREE.SphereGeometry(0.0042, 10, 10), []);
 
   useEffect(() => {
     const mesh = ref.current;

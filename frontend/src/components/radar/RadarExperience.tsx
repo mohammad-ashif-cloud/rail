@@ -3,9 +3,10 @@
 import dynamic from 'next/dynamic';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Crosshair, Layers } from 'lucide-react';
-import { INDIA_CENTER } from '@/lib/geo';
+import { homeView } from '@/lib/geo';
 import { useRadarStore } from '@/store/radarStore';
 import { FallbackMap, hasWebGL } from './FallbackMap';
+import { GlobeErrorBoundary } from './GlobeErrorBoundary';
 import { RadarPanel } from './RadarPanel';
 import { LOCATION_COLORS } from './globe/TrainMarkers';
 import { useRadarData, useTrainRoute } from './useRadarData';
@@ -38,10 +39,17 @@ export function RadarExperience() {
   const { outlines, network, overview, trains, refreshedAt } = useRadarData(trainType);
   const route = useTrainRoute(selectedTrain);
   // null on the server / first hydration pass, then the real capability.
-  const webgl = useSyncExternalStore<boolean | null>(subscribeNoop, hasWebGL, () => null);
+  const detected = useSyncExternalStore<boolean | null>(subscribeNoop, hasWebGL, () => null);
+  const [globeFailed, setGlobeFailed] = useState(false);
+  const webgl = globeFailed ? false : detected;
   const [showLayers, setShowLayers] = useState(false);
 
   const trainList = useMemo(() => trains.data?.data ?? [], [trains.data]);
+  const fallback = (
+    <div className="position-absolute top-0 start-0 end-0 bottom-0">
+      <FallbackMap network={network.data} india={outlines.india} trains={trainList} />
+    </div>
+  );
 
   return (
     <section className="rv-radar" aria-label="Live Radar">
@@ -49,17 +57,17 @@ export function RadarExperience() {
         {webgl === null ? (
           <GlobeLoading label="Preparing radar…" />
         ) : webgl ? (
-          <GlobeScene
-            land={outlines.land}
-            india={outlines.india}
-            network={network.data}
-            trains={trainList}
-            route={route?.geometry.geometry.coordinates ?? null}
-          />
+          <GlobeErrorBoundary fallback={fallback} onError={() => setGlobeFailed(true)}>
+            <GlobeScene
+              land={outlines.land}
+              india={outlines.india}
+              network={network.data}
+              trains={trainList}
+              route={route?.geometry.geometry.coordinates ?? null}
+            />
+          </GlobeErrorBoundary>
         ) : (
-          <div className="position-absolute top-0 start-0 end-0 bottom-0">
-            <FallbackMap network={network.data} india={outlines.india} trains={trainList} />
-          </div>
+          fallback
         )}
         {webgl && network.loading && (
           <div className="position-absolute bottom-0 start-50 translate-middle-x mb-4 small text-muted-rv">Loading railway network…</div>
@@ -81,7 +89,10 @@ export function RadarExperience() {
           className="rv-icon-btn rv-glass"
           title="Recentre on India"
           aria-label="Recentre on India"
-          onClick={() => focusOn(INDIA_CENTER.lat - 4, INDIA_CENTER.lng, 2.55)}
+          onClick={() => {
+            const view = homeView(window.innerWidth);
+            focusOn(view.lat, view.lng, view.distance);
+          }}
         >
           <Crosshair size={17} />
         </button>

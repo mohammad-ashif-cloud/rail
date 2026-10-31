@@ -31,7 +31,8 @@ FROM base AS prod
 COPY infra/docker/php/conf.d/opcache-prod.ini /usr/local/etc/php/conf.d/zz-opcache.ini
 
 COPY backend/composer.json backend/composer.lock ./
-RUN composer install --no-dev --no-scripts --no-autoloader --no-interaction --prefer-dist
+RUN --mount=type=cache,target=/root/.composer/cache \
+    composer install --no-dev --no-scripts --no-autoloader --no-interaction --prefer-dist
 
 COPY backend/ ./
 RUN rm -f .env \
@@ -40,3 +41,14 @@ RUN rm -f .env \
     && chown -R www-data:www-data storage bootstrap/cache
 
 USER www-data
+
+# Caches config/routes/views with the runtime environment, then starts the given process.
+CMD ["sh", "-c", "php artisan optimize && exec php-fpm"]
+
+# ---------------------------------------------------------------------------
+# Production web server: nginx with the backend's public/ assets baked in.
+# ---------------------------------------------------------------------------
+FROM nginx:1.29-alpine AS web
+COPY --from=prod /var/www/backend/public /var/www/backend/public
+COPY infra/nginx/snippets /etc/nginx/snippets
+COPY infra/nginx/prod.conf.template /etc/nginx/templates/default.conf.template

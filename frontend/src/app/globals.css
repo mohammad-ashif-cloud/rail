@@ -28,9 +28,9 @@
   --rv-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.7);
   --rv-header-h: 64px;
 
-  --rv-font-display: var(--font-display), 'Segoe UI', system-ui, sans-serif;
-  --rv-font-body: var(--font-body), 'Segoe UI', system-ui, sans-serif;
-  --rv-font-mono: var(--font-mono), ui-monospace, 'Cascadia Mono', monospace;
+  --rv-font-display: 'Sora Variable', 'Segoe UI', system-ui, sans-serif;
+  --rv-font-body: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --rv-font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono', monospace;
 
   /* Bootstrap variable overrides */
   --bs-body-bg: var(--rv-bg);

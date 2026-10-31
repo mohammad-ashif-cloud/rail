@@ -1,8 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Html, OrbitControls, Stars } from '@react-three/drei';
-import { latLngToVector, INDIA_CENTER } from '@/lib/geo';
+import { homeView, latLngToVector } from '@/lib/geo';
 import type { RadarNetwork, RadarTrain } from '@/lib/api/types';
 import { useRadarStore } from '@/store/radarStore';
 import { CameraRig } from './CameraRig';
@@ -21,7 +22,10 @@ export interface GlobeSceneProps {
   route: [number, number][] | null;
 }
 
-const INITIAL_CAMERA = latLngToVector(INDIA_CENTER.lat - 4, INDIA_CENTER.lng, 2.55);
+function initialCamera(): [number, number, number] {
+  const view = homeView(window.innerWidth);
+  return latLngToVector(view.lat, view.lng, view.distance);
+}
 
 function HoverLabel() {
   const hover = useRadarStore((s) => s.hover);
@@ -36,12 +40,14 @@ function HoverLabel() {
 export default function GlobeScene({ land, india, network, trains, route }: GlobeSceneProps) {
   const layers = useRadarStore((s) => s.layers);
   const clearSelection = useRadarStore((s) => s.selectStation);
+  // Computed once: the camera's starting point must not reset on re-render.
+  const [cameraStart] = useState(initialCamera);
 
   return (
     <Canvas
       frameloop="demand"
       dpr={[1, 2]}
-      camera={{ position: INITIAL_CAMERA, fov: 40, near: 0.01, far: 100 }}
+      camera={{ position: cameraStart, fov: 40, near: 0.01, far: 100 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       raycaster={{ params: { Points: { threshold: 0.005 }, Line: { threshold: 0 }, Mesh: {}, LOD: {}, Sprite: {} } }}
       onPointerMissed={() => clearSelection(null)}

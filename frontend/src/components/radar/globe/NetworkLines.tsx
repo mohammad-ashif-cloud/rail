@@ -16,8 +16,8 @@ export function NetworkLines({ network }: { network: RadarNetwork }) {
     const positions: number[] = [];
     const colors: number[] = [];
     const maxLog = Math.log1p(Math.max(1, ...network.edges.map((e) => e[2])));
-    const low = new THREE.Color('#123a5e');
-    const high = new THREE.Color('#4cc9f0');
+    const low = new THREE.Color('#0e2f4d');
+    const high = new THREE.Color('#3fb6e0');
     const c = new THREE.Color();
 
     for (const [a, b, services] of network.edges) {
@@ -39,7 +39,7 @@ export function NetworkLines({ network }: { network: RadarNetwork }) {
 
   return (
     <lineSegments geometry={geometry} renderOrder={2}>
-      <lineBasicMaterial vertexColors transparent opacity={0.85} blending={THREE.AdditiveBlending} depthWrite={false} />
+      <lineBasicMaterial vertexColors transparent opacity={0.75} blending={THREE.AdditiveBlending} depthWrite={false} />
     </lineSegments>
   );
 }
