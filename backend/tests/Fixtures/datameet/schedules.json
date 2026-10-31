@@ -1,0 +1,7 @@
+[
+  {"arrival": "11:00:00", "day": 1, "train_name": "Test Fixture Express", "station_name": "TEST FIXTURE B", "station_code": "TFB", "id": 3, "train_number": "90901", "departure": "11:05:00"},
+  {"arrival": "None", "day": 1, "train_name": "Test Fixture Express", "station_name": "TEST FIXTURE A", "station_code": "TFA", "id": 1, "train_number": "90901", "departure": "10:00:00"},
+  {"arrival": "12:00:00", "day": 1, "train_name": "Test Fixture Express", "station_name": "TEST FIXTURE D", "station_code": "TFD", "id": 4, "train_number": "90901", "departure": "None"},
+  {"arrival": "None", "day": 1, "train_name": "Test Schedule Only", "station_name": "TEST FIXTURE A", "station_code": "TFA", "id": 5, "train_number": "90903", "departure": "08:00:00"},
+  {"arrival": "09:00:00", "day": 1, "train_name": "Test Schedule Only", "station_name": "TEST FIXTURE B", "station_code": "TFB", "id": 6, "train_number": "90903", "departure": "None"}
+]

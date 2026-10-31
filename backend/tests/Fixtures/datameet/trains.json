@@ -1,0 +1,3 @@
+{"type": "FeatureCollection", "features": [
+  {"geometry": null, "type": "Feature", "properties": {"number": "90901", "name": "Test Fixture Express", "type": "Exp", "zone": "TZ", "from_station_code": "TFA", "from_station_name": "TEST FIXTURE A", "to_station_code": "TFD", "to_station_name": "TEST FIXTURE D", "departure": "10:00:00", "arrival": "12:00:00", "distance": 120, "duration_h": 2, "duration_m": 0, "return_train": "90902", "first_ac": 0, "second_ac": 1, "third_ac": 1, "sleeper": 1, "chair_car": 0, "first_class": 0}}
+]}

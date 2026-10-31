@@ -1,0 +1,5 @@
+{"type": "FeatureCollection", "features": [
+  {"geometry": {"type": "Point", "coordinates": [75.0, 20.0]}, "type": "Feature", "properties": {"state": "Test State", "code": "TFA", "name": "Test Fixture A", "zone": "TZ", "address": "Test Address"}},
+  {"geometry": {"type": "Point", "coordinates": [76.0, 21.0]}, "type": "Feature", "properties": {"state": "Test State", "code": "TFB", "name": "None", "zone": "TZ", "address": null}},
+  {"geometry": null, "type": "Feature", "properties": {"state": null, "code": "XX-TFC", "name": "XX-TFC", "zone": null, "address": null}}
+]}

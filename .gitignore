@@ -1,0 +1,22 @@
+# Secrets & environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+auth.json
+
+# Local data
+backend/database/*.sqlite
+backend/storage/app/private/datasets/
+infra/data/
+infra/backups/
+
+# OS / editors
+Thumbs.db
+.DS_Store
+.idea/
+.vscode/
+
+# Logs
+*.log
