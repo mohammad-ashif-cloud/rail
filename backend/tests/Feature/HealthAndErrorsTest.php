@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Cache\Events\KeyWritten;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
 class HealthAndErrorsTest extends TestCase
@@ -17,6 +20,21 @@ class HealthAndErrorsTest extends TestCase
             ->assertJsonPath('checks.database.status', 'ok')
             ->assertJsonPath('checks.cache.status', 'ok')
             ->assertHeader('Cache-Control', 'no-store, private');
+    }
+
+    public function test_health_cache_probe_is_not_disturbed_by_a_concurrent_probe(): void
+    {
+        // Simulate another request writing the old shared probe key right after this probe writes.
+        $interfered = false;
+        Event::listen(KeyWritten::class, function (KeyWritten $event) use (&$interfered) {
+            if (! $interfered && str_starts_with($event->key, 'health:ping')) {
+                $interfered = true;
+                Cache::put('health:ping', 'other-request', 10);
+            }
+        });
+
+        $this->getJson('/api/v1/health')->assertOk()->assertJsonPath('checks.cache.status', 'ok');
+        $this->assertTrue($interfered);
     }
 
     public function test_unknown_route_returns_json_error_envelope(): void

@@ -81,11 +81,18 @@ almost all DNS-over-TCP connections to the router (`192.168.1.1:53`), and the ca
 netstat -ano -p tcp | Select-String ":53\s+TIME_WAIT" | Measure-Object
 ```
 
-Options, from least to most invasive:
-1. Restart Windows (clears the backlog). Then check whether a VPN, DNS filter or security tool restarts the flood.
-2. Switch the network adapter's DNS server (for example to your ISP's or a public resolver) to see whether the router is the trigger.
-3. As Administrator, widen the dynamic port range: `netsh int ipv4 set dynamicport tcp start=10000 num=55535`.
-4. As Administrator, shorten TIME_WAIT: registry `HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\TcpTimedWaitDelay = 30` (DWORD), then reboot.
+Above about 5,000 means trouble.
+
+Status on 2026-10-31: a Windows restart cleared it. Afterwards there were only 13–52 TIME_WAIT sockets, and every
+download and build worked. DNS-over-TCP to the router still appears in small bursts (about 30) while Docker builds.
+Plain Windows lookups use UDP, so the Docker/WSL VM's DNS path is the likely source, although the exact process is
+unproven. The full diagnostics are in `production-readiness-report.md` §3.
+
+Options, from least to most invasive. Each Administrator change, with its risk and rollback, is listed in the report:
+1. Restart Windows (proven to clear it), or restart the `SharedAccess` service and Docker Desktop.
+2. As Administrator, shorten TIME_WAIT: registry `HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\TcpTimedWaitDelay = 30` (DWORD), then reboot.
+3. Switch the Wi-Fi adapter's DNS to a public resolver, to take the router out of the path.
+4. As Administrator, widen the dynamic port range: `netsh int ipv4 set dynamicport tcp start=20000 num=45535`.
 
 **Slow API responses.** `vendor/` is in a Docker volume for speed. If you change `composer.json`, run
 `.\rv.cmd composer install`, and also run composer on the host if you want the IDE and native tests updated.

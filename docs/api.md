@@ -11,12 +11,48 @@ Base URL (local): `http://127.0.0.1:8080/api/v1`. JSON only. Times: ISO-8601. Ti
 Codes: `validation_failed` (422), `not_found` (404), `unauthenticated` (401), `rate_limited` (429, with `Retry-After`),
 `request_error` (4xx), `server_error` (5xx, generic message).
 
-**Rate limits** (per IP, or per user when authenticated): general 120/min; search 60/min; live 30/min;
-auth 10/min per IP and 5/min per email+IP.
+## Rate limits
+
+Throttled requests always get **429** with `Retry-After` and the `rate_limited` envelope, never 503. Responses
+carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`. Each policy has its own bucket. Defaults are per minute and can
+be overridden with the env vars in `config/railverse.php` (`RAILVERSE_RATE_*`).
+
+| Policy | Applies to | Limit | Keyed by |
+|---|---|---|---|
+| `api` (public read) | every `/api/v1` route except health | 240 | visitor |
+| `search` | `trains/search`, `stations/search`, `routes/between` (also counts towards `api`) | 90 | visitor |
+| `live` | `trains/{number}/live` (provider calls) | 30 | visitor |
+| `auth` | `auth/register`, `auth/login` | 10 per visitor, plus 5 per account and visitor | visitor / email + visitor |
+| `user` | `auth/me`, `auth/logout`, all `/me/*` (applied after authentication) | 120 | user id |
+| cache fill | Next.js server fetches without a visitor (`use cache`), for `api`/`search`/`live` | 3000, shared | one shared key |
+| health | `GET /health` | not throttled by Laravel (nginx edge limit only) | — |
+
+**Visitor** means the verified client IP. Laravel trusts no proxy headers. nginx sets the client address: on the
+public listener it is the TCP peer, and client-supplied `X-Forwarded-*` headers are discarded. On the internal
+listener used only by the Next.js server, it is the visitor IP that Next.js received from the public listener. A
+spoofed `X-Forwarded-For` therefore never changes a bucket. Details: `deployment.md`, "Visitor IP and rate limiting".
+
+Reasoning:
+- **Public read at 240/min.** It leaves room for normal browsing: radar polling (about 4 requests per 30 s), journey
+  polling (1 per 60 s) and server-rendered pages (1–2 uncached API calls each). It also leaves room for several people
+  behind one carrier-grade-NAT address, which is common on Indian mobile networks.
+- **Search at 90/min.** Search costs more (LIKE queries). The header search sends one debounced request per pause in
+  typing.
+- **Live at 30/min.** It may call a paid external provider.
+- **Auth stays strict** against brute force. Rejected attempts are not counted again, so an attacker cannot extend
+  their own lockout.
+- **User features are per user,** so people sharing an IP don't affect each other's saved trains or alerts.
+- **Cache fills** populate the frontend's cache for everyone and have no single visitor. Their volume is bounded by the
+  per-visitor page limit at the nginx edge (10 pages/s, burst 100). The shared ceiling only protects the database.
+- **Public railway data is cached** to reduce repeated requests:
+  - Next.js caches timetable, train, station and search data (`use cache`, `cacheLife('minutes')`);
+  - Laravel caches radar counts (5 min), the globe network (1 day) and train types (1 h).
 
 ## Health
 
-`GET /health` → `200 {status:"ok", checks:{database, cache}}`, or `503 {status:"degraded"}` when a check fails.
+`GET /health` → `200 {status:"ok", checks:{database, cache}}`, or `503 {status:"degraded"}` when a check fails. It is
+not subject to Laravel rate limits, so monitors are never throttled by visitor traffic; a 503 always means a failing
+check.
 
 ## Radar
 

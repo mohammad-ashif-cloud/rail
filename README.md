@@ -51,7 +51,7 @@ See [docs/railway-data-providers.md](docs/railway-data-providers.md).
 backend/    Laravel API (app/Domain/{Railway,Stations,Trains,Routes,Tracking,Providers,Alerts,Dataset})
 frontend/   Next.js app (src/app routes, src/components, src/lib, src/store)
 infra/      docker/ (php, frontend images), nginx/, docker-compose.yml (dev), docker-compose.prod.yml, scripts/
-docs/       architecture, database, api, providers, setup-windows, deployment, roadmap
+docs/       architecture, database, api, providers, setup-windows, deployment, roadmap, production-readiness-report
 rv.cmd/ps1  Windows developer helper
 ```
 
@@ -59,6 +59,7 @@ rv.cmd/ps1  Windows developer helper
 
 [Architecture](docs/architecture.md) · [Database](docs/database.md) · [API](docs/api.md) ·
 [Data providers](docs/railway-data-providers.md) · [Windows setup](docs/setup-windows.md) ·
-[Deployment](docs/deployment.md) · [Roadmap](docs/development-roadmap.md)
+[Deployment](docs/deployment.md) · [Roadmap](docs/development-roadmap.md) ·
+[Production readiness](docs/production-readiness-report.md)
 
 RailVerse 3D is an independent project and is not affiliated with Indian Railways, CRIS, NTES or IRCTC.

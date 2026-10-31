@@ -44,11 +44,11 @@ Decisions (detailed in `railway-data-providers.md`):
 |---|---|---|
 | 1 | Environment & foundation: monorepo, git, Laravel 13, Next 16, Docker (nginx/php-fpm/mysql/redis/queue/scheduler), health API, PowerShell scripts | done — stack verified running |
 | 2 | Frontend foundation: design system, app shell, navigation, global search, loading/empty/error states, API client | done |
-| 3 | 3D globe: India-focused globe, land + India boundary, station points, network segments, train markers, selection, camera transitions, WebGL fallback | done — verified by headless screenshots (desktop + mobile) |
+| 3 | 3D globe: India-focused globe, land + India boundary, station points, network segments, train markers, selection, camera transitions, WebGL fallback | done — verified in real headed Chrome (hardware WebGL, desktop + mobile) and with WebGL disabled (2D fallback), 2026-10-31 |
 | 4 | Railway backend: schema, models, services, endpoints, dataset importer, tests | done — 8,966 stations / 5,140 trains / 406,320 timetable points imported |
 | 5 | Providers: research, abstraction, RailRadar adapter (disabled), demo provider, sync logs, caching, freshness, classification | done — live adapter awaits credentials and mapping verification |
 | 6 | Tracking & user features: train detail, station boards, route explorer, journey progress, auth, saved trains, alerts | done — alerts only fire once a live provider exists |
-| 7 | Quality & deployment: tests, security, performance, SEO, production Docker, Hostinger VPS guide | done (config + guide); the production image build has not completed locally (host network issue, see setup-windows.md); nothing deployed |
+| 7 | Quality & deployment: tests, security, performance, SEO, production Docker, Hostinger VPS guide | done — production images build and the full production stack was verified locally (2026-10-31, see production-readiness-report.md: Conditionally Ready); nothing deployed |
 
 ## Decisions made during implementation
 
@@ -63,6 +63,10 @@ Decisions (detailed in `railway-data-providers.md`):
 - **Polling, not WebSockets** (30 s radar, 60 s journey) until a live provider exists; Reverb is deferred.
 
 ## Next steps (post-foundation)
+
+- Done (release candidate): per-visitor rate limits with verified client IPs. Server-rendered requests no longer share
+  one bucket (production-readiness-report.md §7.5). On the VPS, confirm that real visitor IPs reach nginx and run
+  `infra/scripts/verify-rate-limits.sh`.
 
 - Obtain RailRadar (or other) API key, verify response schema with a real payload, then enable.
 - Verify running days per train (absent from the open dataset) via a licensed source.

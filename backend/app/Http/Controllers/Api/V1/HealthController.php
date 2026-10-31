@@ -15,10 +15,14 @@ class HealthController extends Controller
         $checks = [
             'database' => $this->check(fn () => DB::select('select 1')),
             'cache' => $this->check(function () {
-                $token = bin2hex(random_bytes(4));
-                Cache::put('health:ping', $token, 10);
+                // Per-request key: concurrent probes must not overwrite each other's value.
+                $token = bin2hex(random_bytes(8));
+                $key = "health:ping:{$token}";
+                Cache::put($key, $token, 10);
+                $ok = Cache::get($key) === $token;
+                Cache::forget($key);
 
-                return Cache::get('health:ping') === $token ?: throw new \RuntimeException('cache mismatch');
+                return $ok ?: throw new \RuntimeException('cache mismatch');
             }),
         ];
 

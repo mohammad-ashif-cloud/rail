@@ -1,5 +1,7 @@
 import { cacheLife } from 'next/cache';
+import { headers } from 'next/headers';
 import { serverApiBase } from '@/lib/config';
+import { visitorIpFrom } from '@/lib/visitor-ip';
 import { ApiError } from './errors';
 import type {
   BetweenResponse,
@@ -14,8 +16,16 @@ import type {
 /**
  * Server-side API access. Reference data (timetables) is cached with `use cache`;
  * live data is fetched per request and must be rendered inside <Suspense>.
+ *
+ * Rate limiting: per-request fetches pass `visitorIp` so Laravel limits the visitor, not this
+ * server. Cached fetches cannot (their result is shared by all visitors and request headers
+ * are unavailable inside `use cache`); Laravel counts them in a shared cache-fill bucket.
  */
-export async function apiGet<T>(path: string, params?: Record<string, string | number | undefined>): Promise<T> {
+export async function apiGet<T>(
+  path: string,
+  params?: Record<string, string | number | undefined>,
+  options: { visitorIp?: string } = {},
+): Promise<T> {
   const url = new URL(serverApiBase + path);
   for (const [key, value] of Object.entries(params ?? {})) {
     if (value !== undefined && value !== '') url.searchParams.set(key, String(value));
@@ -23,7 +33,9 @@ export async function apiGet<T>(path: string, params?: Record<string, string | n
 
   let response: Response;
   try {
-    response = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+    const requestHeaders: Record<string, string> = { Accept: 'application/json' };
+    if (options.visitorIp) requestHeaders['X-Forwarded-For'] = options.visitorIp;
+    response = await fetch(url, { headers: requestHeaders, signal: AbortSignal.timeout(15000) });
   } catch {
     throw new ApiError('The RailVerse API is unreachable.', 0, 'unreachable');
   }
@@ -86,11 +98,16 @@ export async function getTrainsBetween(from: string, to: string): Promise<Betwee
 
 /** Time-dependent: not cached. */
 export async function getStationBoard(code: string, hours = 4): Promise<StationBoard | null> {
-  return orNull(apiGet<StationBoard>(`/stations/${encodeURIComponent(code)}/live`, { hours }));
+  return orNull(apiGet<StationBoard>(`/stations/${encodeURIComponent(code)}/live`, { hours }, { visitorIp: await requestVisitorIp() }));
 }
 
 /** Time-dependent: not cached. */
 export async function getRadarOverview(): Promise<RadarOverview> {
-  const res = await apiGet<{ data: RadarOverview }>('/radar/overview');
+  const res = await apiGet<{ data: RadarOverview }>('/radar/overview', undefined, { visitorIp: await requestVisitorIp() });
   return res.data;
+}
+
+/** Verified visitor IP of the current request (uncached server code only). */
+async function requestVisitorIp(): Promise<string | undefined> {
+  return visitorIpFrom(await headers());
 }

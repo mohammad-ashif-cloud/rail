@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { SESSION_COOKIE, serverApiBase } from '@/lib/config';
+import { visitorIpFrom } from '@/lib/visitor-ip';
 
 const MAX_AGE = 60 * 60 * 24 * 30; // matches the API token lifetime
 
@@ -29,9 +30,9 @@ export async function upstream(
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (init.body) headers['Content-Type'] = 'application/json';
   if (init.token) headers.Authorization = `Bearer ${init.token}`;
-  // Preserve the client IP for API rate limiting (Laravel trusts private-network proxies only).
-  const forwarded = init.request?.headers.get('x-forwarded-for') ?? init.request?.headers.get('x-real-ip');
-  if (forwarded) headers['X-Forwarded-For'] = forwarded;
+  // Forward the verified visitor IP; the internal nginx listener turns it into Laravel's client address.
+  const visitorIp = init.request && visitorIpFrom(init.request.headers);
+  if (visitorIp) headers['X-Forwarded-For'] = visitorIp;
 
   try {
     return await fetch(`${serverApiBase}${path}`, {

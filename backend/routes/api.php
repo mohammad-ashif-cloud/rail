@@ -11,7 +11,8 @@ use App\Http\Controllers\Api\V1\TrainController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->middleware('throttle:api')->group(function () {
-    Route::get('health', HealthController::class);
+    // Monitors must not be throttled by visitor traffic; nginx still rate-limits it per IP at the edge.
+    Route::get('health', HealthController::class)->withoutMiddleware('throttle:api');
 
     Route::prefix('radar')->controller(RadarController::class)->group(function () {
         Route::get('overview', 'overview');
@@ -41,13 +42,13 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::prefix('auth')->controller(AuthController::class)->group(function () {
         Route::post('register', 'register')->middleware('throttle:auth');
         Route::post('login', 'login')->middleware('throttle:auth');
-        Route::middleware('auth:sanctum')->group(function () {
+        Route::middleware(['auth:sanctum', 'throttle:user'])->group(function () {
             Route::post('logout', 'logout');
             Route::get('me', 'me');
         });
     });
 
-    Route::prefix('me')->middleware('auth:sanctum')->group(function () {
+    Route::prefix('me')->middleware(['auth:sanctum', 'throttle:user'])->group(function () {
         Route::get('saved-trains', [SavedTrainController::class, 'index']);
         Route::post('saved-trains', [SavedTrainController::class, 'store']);
         Route::delete('saved-trains/{number}', [SavedTrainController::class, 'destroy']);

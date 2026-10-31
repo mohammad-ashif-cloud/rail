@@ -26,7 +26,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->trustProxies(at: ['127.0.0.1', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16']);
+        // No proxy headers are trusted here. nginx sets the client address (REMOTE_ADDR) itself and
+        // strips client-supplied X-Forwarded-* headers; see App\Http\VisitorKey and docs/deployment.md.
     })
     ->withExceptions(function (Exceptions $exceptions) use ($apiError): void {
         $isApi = fn (Request $request) => $request->is('api/*') || $request->expectsJson();

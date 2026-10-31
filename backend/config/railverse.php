@@ -66,4 +66,21 @@ return [
         // Minimum gap between two notifications for the same alert.
         'cooldown_minutes' => 180,
     ],
+
+    /*
+    | Requests per minute. Visitors are keyed by their verified IP (see App\Http\VisitorKey);
+    | signed-in user features by user id. `frontend_cache_fill` is the shared ceiling for
+    | Next.js server fetches that populate its cross-visitor cache and carry no visitor IP;
+    | per-visitor page limits at the nginx edge bound how fast those can happen.
+    | Policy and reasoning: docs/api.md "Rate limits".
+    */
+    'rate_limits' => [
+        'public' => (int) env('RAILVERSE_RATE_PUBLIC', 240),
+        'search' => (int) env('RAILVERSE_RATE_SEARCH', 90),
+        'live' => (int) env('RAILVERSE_RATE_LIVE', 30),
+        'user' => (int) env('RAILVERSE_RATE_USER', 120),
+        'auth_per_ip' => (int) env('RAILVERSE_RATE_AUTH_IP', 10),
+        'auth_per_account' => (int) env('RAILVERSE_RATE_AUTH_ACCOUNT', 5),
+        'frontend_cache_fill' => (int) env('RAILVERSE_RATE_FRONTEND_CACHE_FILL', 3000),
+    ],
 ];

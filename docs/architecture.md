@@ -81,7 +81,10 @@ and the UI formats every time in IST.
 ## Security
 
 Environment-based config; `.env` files are never committed. Form Request validation with strict patterns.
-Eloquent/query-builder parameter binding. Named rate limiters (`api`, `search`, `live`, `auth`). CORS restricted to
+Eloquent/query-builder parameter binding. Named rate limiters (`api`, `search`, `live`, `auth`, `user`) keyed by the
+verified visitor IP (`App\Http\VisitorKey`) or the user id. Laravel trusts no proxy headers: nginx decides the client
+address, and Next.js forwards the visitor IP on server-side calls (`lib/visitor-ip.ts`); see `api.md` "Rate limits" and
+`deployment.md` "Visitor IP and rate limiting". CORS restricted to
 `FRONTEND_ORIGINS`. Generic error envelopes (no stack traces when `APP_DEBUG=false`). nginx security headers, and a
 CSP and security headers from Next.js. httpOnly + SameSite=Lax session cookie, plus an Origin check on mutating
 session routes.

@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Domain\Providers\Adapters\DemoProvider;
 use App\Domain\Providers\Adapters\RailRadarProvider;
 use App\Domain\Providers\Services\ProviderManager;
+use App\Http\VisitorKey;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -35,12 +36,34 @@ class AppServiceProvider extends ServiceProvider
         Route::pattern('number', '[0-9A-Za-z]{4,6}');
         Route::pattern('code', '[A-Za-z0-9]{1,8}');
 
-        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)->by($request->user()?->id ?: $request->ip()));
-        RateLimiter::for('search', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
-        RateLimiter::for('live', fn (Request $request) => Limit::perMinute(30)->by($request->user()?->id ?: $request->ip()));
+        $this->configureRateLimits();
+    }
+
+    /**
+     * One bucket per policy and visitor (verified IP, see VisitorKey) or signed-in user.
+     * Policy and reasoning: docs/api.md "Rate limits".
+     */
+    private function configureRateLimits(): void
+    {
+        $max = fn (string $policy): int => (int) config("railverse.rate_limits.{$policy}");
+
+        // Public read-only data, search and time-dependent data: per visitor. Next.js cache
+        // fills (no visitor IP) share one higher ceiling instead of a visitor bucket.
+        $perVisitor = fn (string $policy) => fn (Request $request) => VisitorKey::isFrontendCacheFill($request)
+            ? Limit::perMinute($max('frontend_cache_fill'))->by(VisitorKey::FRONTEND_CACHE_FILL)
+            : Limit::perMinute($max($policy))->by(VisitorKey::for($request));
+
+        RateLimiter::for('api', $perVisitor('public'));
+        RateLimiter::for('search', $perVisitor('search'));
+        RateLimiter::for('live', $perVisitor('live'));
+
+        // Signed-in features: per user, applied after auth:sanctum so the user is resolved.
+        RateLimiter::for('user', fn (Request $request) => Limit::perMinute($max('user'))->by('user:'.$request->user()?->getAuthIdentifier()));
+
+        // Login/registration brute force: per visitor, and per account + visitor.
         RateLimiter::for('auth', fn (Request $request) => [
-            Limit::perMinute(10)->by($request->ip()),
-            Limit::perMinute(5)->by(strtolower((string) $request->input('email')).'|'.$request->ip()),
+            Limit::perMinute($max('auth_per_ip'))->by(VisitorKey::for($request)),
+            Limit::perMinute($max('auth_per_account'))->by(strtolower((string) $request->input('email')).'|'.VisitorKey::for($request)),
         ]);
     }
 }
