@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { mapOrigins } from './src/lib/map/config';
 
 const apiOrigin = (() => {
   try {
@@ -22,7 +23,8 @@ const securityHeaders = [
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob:",
       "font-src 'self'",
-      `connect-src 'self' ${apiOrigin}`,
+      // Basemap tiles and glyphs (OpenFreeMap by default, see src/lib/map/config.ts).
+      `connect-src 'self' ${apiOrigin} ${mapOrigins().join(' ')}`.trim(),
       "worker-src 'self' blob:",
       "frame-ancestors 'none'",
       "base-uri 'self'",

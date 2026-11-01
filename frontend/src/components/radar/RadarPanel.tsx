@@ -20,6 +20,8 @@ interface Props {
   refreshedAt: Date | null;
   route: TrainRouteResponse | null;
   webgl: boolean | null;
+  /** Basemap tiles could not be loaded (map view only). */
+  basemapFailed?: boolean;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -31,7 +33,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function RadarPanel({ overview, network, trains, refreshedAt, route, webgl }: Props) {
+export function RadarPanel({ overview, network, trains, refreshedAt, route, webgl, basemapFailed = false }: Props) {
   const { selectedTrain, selectedStation, selectTrain, selectStation, trainType, setTrainType, focusOn } = useRadarStore();
   const [types, setTypes] = useState<string[]>([]);
 
@@ -78,11 +80,16 @@ export function RadarPanel({ overview, network, trains, refreshedAt, route, webg
         )}
         {!liveAvailable && !meta?.has_demo_data && (
           <Banner tone="info">
-            Live positions need a licensed railway data provider, and none is configured. The globe shows the network and stations
+            Live positions need a licensed railway data provider, and none is configured. The map shows the network and stations
             from the open timetable dataset only.
           </Banner>
         )}
         {webgl === false && <Banner tone="warn">WebGL is unavailable in this browser, so a simplified 2D map is shown.</Banner>}
+        {basemapFailed && (
+          <Banner tone="warn">
+            Map tiles could not be loaded. Stations, connections and trains are still shown on a plain background.
+          </Banner>
+        )}
         {(network.error || trains.error || overview.error) && (
           <Banner tone="warn">{network.error ?? trains.error ?? overview.error}</Banner>
         )}
@@ -213,11 +220,11 @@ export function RadarPanel({ overview, network, trains, refreshedAt, route, webg
               ))}
             </ul>
           )}
-          {list.length > 60 && <p className="small text-faint mt-2 mb-0">Showing 60 of {list.length}. Use the globe or search for others.</p>}
+          {list.length > 60 && <p className="small text-faint mt-2 mb-0">Showing 60 of {list.length}. Use the map or search for others.</p>}
         </section>
 
         <div className="small text-faint d-flex align-items-center gap-2">
-          <Warehouse size={13} aria-hidden /> Click a station or train on the globe for details.
+          <Warehouse size={13} aria-hidden /> Click a station or train on the map for details.
         </div>
       </div>
     </aside>

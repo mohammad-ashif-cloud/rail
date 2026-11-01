@@ -640,6 +640,72 @@ a.rv-card-link:hover {
   margin-right: 6px;
 }
 
+.rv-legend-line {
+  display: inline-block;
+  width: 18px;
+  height: 0;
+  border-top-width: 2px;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+.rv-legend-junction {
+  background: var(--rv-bg);
+  border: 1.5px solid #e0f2fe;
+}
+
+.rv-layers-menu {
+  width: 250px;
+}
+
+/* ---------- MapLibre map ---------- */
+.rv-map {
+  position: absolute;
+  inset: 0;
+}
+
+.rv-map .maplibregl-ctrl-top-right {
+  top: 64px;
+  right: 6px;
+}
+
+.rv-map .maplibregl-ctrl-bottom-left {
+  left: 384px;
+}
+
+.rv-map .maplibregl-ctrl-group {
+  background: var(--rv-glass);
+  border: 1px solid var(--rv-border);
+  backdrop-filter: blur(12px);
+}
+
+.rv-map .maplibregl-ctrl-group button + button {
+  border-top-color: var(--rv-border);
+}
+
+.rv-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(0.85);
+}
+
+.rv-map .maplibregl-ctrl-scale {
+  background: rgba(5, 10, 22, 0.7);
+  border-color: var(--rv-text-faint);
+  color: var(--rv-text-muted);
+}
+
+.rv-map .maplibregl-ctrl-attrib {
+  background: rgba(5, 10, 22, 0.75);
+  color: var(--rv-text-faint);
+}
+
+.rv-map .maplibregl-ctrl-attrib a {
+  color: var(--rv-text-muted);
+}
+
+.rv-map .maplibregl-ctrl-attrib-button {
+  filter: invert(0.8);
+}
+
 .rv-radar-tooltip {
   pointer-events: none;
   padding: 6px 10px;
@@ -702,6 +768,17 @@ a.rv-card-link:hover {
   .rv-radar-toolbar {
     top: 8px;
     right: 8px;
+  }
+
+  .rv-map .maplibregl-ctrl-top-right {
+    top: 52px;
+    right: 0;
+  }
+
+  /* Above the bottom sheet (max 46% of the height). */
+  .rv-map .maplibregl-ctrl-bottom-left {
+    left: 0;
+    bottom: calc(46% + 8px);
   }
 }
 
