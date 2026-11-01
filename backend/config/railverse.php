@@ -46,13 +46,19 @@ return [
         // Circuit breaker: skip a provider after N consecutive failures for this many seconds.
         'failure_threshold' => 5,
         'cooldown_seconds' => 600,
-        'cache_seconds' => (int) env('RAILVERSE_PROVIDER_CACHE_SECONDS', 60),
+        // Live status per train is reused this long. Longer saves provider quota; RailRadar itself updates every few minutes.
+        'cache_seconds' => (int) env('RAILVERSE_PROVIDER_CACHE_SECONDS', 240),
 
         'railradar' => [
             'enabled' => (bool) env('RAILRADAR_ENABLED', false),
             'base_url' => env('RAILRADAR_BASE_URL', 'https://api.railradar.in/v1'),
             'api_key' => env('RAILRADAR_API_KEY'),
             'timeout' => (int) env('RAILRADAR_TIMEOUT', 8),
+            // Calls per railway day (IST). Developer plan: 30,000/month ≈ 967/day; keep a margin.
+            // When spent, pages fall back to stored observations and the timetable.
+            'daily_budget' => (int) env('RAILRADAR_DAILY_BUDGET', 900),
+            // Share of the daily budget tracking:sync may use; the rest is kept for visitors opening a train.
+            'sync_share' => (float) env('RAILRADAR_SYNC_SHARE', 0.5),
         ],
 
         // Development-only provider. Never active when APP_ENV=production.

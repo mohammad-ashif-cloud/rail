@@ -22,11 +22,15 @@ use Illuminate\Support\Facades\DB;
  *
  * Classification rules:
  *  - provider supplied coordinates  -> the provider's declared basis (reported / scheduled for demo)
+ *  - provider reported a station    -> that station, or interpolated along the route by distance = estimated
  *  - provider supplied delay only   -> timetable projection shifted by the delay = estimated
  *  - neither                        -> unknown (no position)
  */
 class JourneyRecorder
 {
+    /** Straight lines between stations further apart than this stray too far from the track. */
+    private const MAX_INTERPOLATION_KM = 60;
+
     public function __construct(private readonly TimetableProjector $projector) {}
 
     public function record(Train $train, ProviderLiveStatus $status, RailwayProvider $model, RailwayDataProvider $adapter): TrainLiveStatus
@@ -71,6 +75,8 @@ class JourneyRecorder
                     'location_type' => $type,
                     'last_station_id' => $lastCode ? $stations[$lastCode] ?? null : null,
                     'next_station_id' => $nextCode ? $stations[$nextCode] ?? null : null,
+                    // Only meaningful together with the provider's own next station.
+                    'next_scheduled_arrival' => $status->nextStationCode !== null ? $status->nextScheduledArrival : null,
                     'status_text' => $status->statusText,
                     'last_reported_at' => $status->reportedAt,
                 ],
@@ -115,6 +121,10 @@ class JourneyRecorder
             return [$status->latitude, $status->longitude, $status->locationType, $projection];
         }
 
+        if ($status->locationType === LocationType::Reported && ($position = $this->stationPosition($status)) !== null) {
+            return [$position[0], $position[1], LocationType::Estimated, null];
+        }
+
         if ($status->delayMinutes !== null && $status->locationType === LocationType::Reported) {
             $shifted = $status->reportedAt->subMinutes($status->delayMinutes);
             $projection = $this->projector->project($train, $journeyDate, $shifted);
@@ -126,6 +136,57 @@ class JourneyRecorder
         }
 
         return [null, null, LocationType::Unknown, null];
+    }
+
+    /**
+     * Position from a reported station: the station itself when the train is there, otherwise a point on the
+     * straight line between the nearest route points either side of the reported distance that have
+     * coordinates in our reference data.
+     *
+     * @return array{0: float, 1: float}|null
+     */
+    private function stationPosition(ProviderLiveStatus $status): ?array
+    {
+        $atStation = in_array($status->runningStatus, [RunningStatus::AtStation, RunningStatus::Completed], true);
+        $codes = $atStation ? array_filter([$status->lastStationCode]) : array_column($status->routeKm, 'code');
+        if ($codes === [] || (! $atStation && $status->distanceKm === null)) {
+            return null;
+        }
+
+        $stations = Station::query()->whereIn('code', $codes)
+            ->whereNotNull('latitude')->whereNotNull('longitude')
+            ->get(['code', 'latitude', 'longitude'])->keyBy('code');
+
+        if ($atStation) {
+            $station = $stations[$status->lastStationCode] ?? null;
+
+            return $station ? [(float) $station->latitude, (float) $station->longitude] : null;
+        }
+
+        $before = $after = null;
+        foreach ($status->routeKm as $point) {
+            $station = $stations[$point['code']] ?? null;
+            if ($station === null) {
+                continue;
+            }
+            if ($point['km'] <= $status->distanceKm) {
+                $before = [$station, $point['km']];
+            } elseif ($after === null) {
+                $after = [$station, $point['km']];
+            }
+        }
+        if ($before === null || $after === null || $after[1] - $before[1] > self::MAX_INTERPOLATION_KM) {
+            return null;
+        }
+
+        [$from, $fromKm] = $before;
+        [$to, $toKm] = $after;
+        $p = ($status->distanceKm - $fromKm) / ($toKm - $fromKm);
+
+        return [
+            round((float) $from->latitude + ((float) $to->latitude - (float) $from->latitude) * $p, 6),
+            round((float) $from->longitude + ((float) $to->longitude - (float) $from->longitude) * $p, 6),
+        ];
     }
 
     private function changed(?TrainLiveStatus $previous, TrainLiveStatus $current): bool

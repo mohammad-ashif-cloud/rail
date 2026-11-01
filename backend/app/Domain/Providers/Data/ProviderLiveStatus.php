@@ -21,8 +21,17 @@ final readonly class ProviderLiveStatus
 
     public ?int $speedKmh;
 
+    public ?float $distanceKm;
+
+    /** @var list<array{code: string, km: float}> */
+    public array $routeKm;
+
     /**
      * @param  LocationType  $locationType  basis of the coordinates as declared by the provider
+     * @param  ?float  $distanceKm  reported distance travelled from the origin along the route
+     * @param  list<array{code: string, km: float}>  $routeKm  route points around the train with their distance from
+     *                                                         the origin, in route order
+     * @param  ?CarbonImmutable  $nextScheduledArrival  the provider's current timetabled arrival at $nextStationCode
      */
     public function __construct(
         public string $trainNumber,
@@ -37,12 +46,17 @@ final readonly class ProviderLiveStatus
         public ?string $lastStationCode = null,
         public ?string $nextStationCode = null,
         public ?string $statusText = null,
+        ?float $distanceKm = null,
+        array $routeKm = [],
+        public ?CarbonImmutable $nextScheduledArrival = null,
     ) {
         $valid = Geo::withinIndia($latitude, $longitude);
         $this->latitude = $valid ? $latitude : null;
         $this->longitude = $valid ? $longitude : null;
         $this->delayMinutes = ($delayMinutes !== null && $delayMinutes >= -180 && $delayMinutes <= 4320) ? $delayMinutes : null;
         $this->speedKmh = ($speedKmh !== null && $speedKmh >= 0 && $speedKmh <= 200) ? $speedKmh : null;
+        $this->distanceKm = ($distanceKm !== null && $distanceKm >= 0 && $distanceKm <= 6000) ? $distanceKm : null;
+        $this->routeKm = $this->distanceKm !== null ? $routeKm : [];
     }
 
     public function hasPosition(): bool

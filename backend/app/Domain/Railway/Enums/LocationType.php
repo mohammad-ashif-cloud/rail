@@ -10,7 +10,7 @@ enum LocationType: string
     /** Received from a verified railway data provider. */
     case Reported = 'reported';
 
-    /** Calculated: timetable projection shifted by a provider-reported delay. */
+    /** Calculated from a provider report: the reported station (interpolated along the segment) or the timetable shifted by the reported delay. */
     case Estimated = 'estimated';
 
     /** Derived purely from timetable information, assuming on-time running. */
@@ -23,7 +23,7 @@ enum LocationType: string
     {
         return match ($this) {
             self::Reported => 'Reported by provider',
-            self::Estimated => 'Estimated from reported delay',
+            self::Estimated => 'Estimated from provider report',
             self::Scheduled => 'Timetable projection',
             self::Unknown => 'Position unknown',
         };

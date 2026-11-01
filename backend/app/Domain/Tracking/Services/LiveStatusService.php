@@ -22,6 +22,9 @@ class LiveStatusService
 {
     private const RELATIONS = ['provider', 'lastStation', 'nextStation', 'journey'];
 
+    /** An expected arrival this far before the latest report contradicts it (the train is not there yet). */
+    private const EXPECTED_ARRIVAL_TOLERANCE_MINUTES = 30;
+
     public function __construct(
         private readonly ProviderManager $providers,
         private readonly JourneyRecorder $recorder,
@@ -65,20 +68,44 @@ class LiveStatusService
      */
     private function fromStored(Train $train, CarbonImmutable $journeyDate, TrainLiveStatus $live, ProjectedPosition $projection, CarbonImmutable $now): array
     {
-        $isDemo = $live->provider && $this->providers->adapter($live->provider->key)?->isDemo();
+        $adapter = $live->provider ? $this->providers->adapter($live->provider->key) : null;
+        $isDemo = (bool) $adapter?->isDemo();
         $type = $live->location_type;
-        $nextStop = $this->stopFor($train, $live->next_station_id) ?? $projection->nextStop;
-        $scheduledNext = $nextStop ? $this->scheduledArrival($train, $journeyDate, $nextStop) : null;
-
         $notes = [];
+
+        // Prefer the provider's current timetable: the open dataset's timings are from about 2016.
+        if ($live->nextStation !== null && $live->next_scheduled_arrival !== null) {
+            $nextStation = $live->nextStation;
+            $scheduledNext = $live->next_scheduled_arrival;
+            $scheduleSource = 'provider';
+        } else {
+            $nextStop = $this->stopFor($train, $live->next_station_id) ?? $projection->nextStop;
+            $nextStation = $nextStop?->station;
+            $scheduledNext = $nextStop ? $this->scheduledArrival($train, $journeyDate, $nextStop) : null;
+            $scheduleSource = 'open_dataset';
+        }
+
+        $expectedNext = $scheduledNext && $live->delay_minutes !== null && ! $isDemo
+            ? $scheduledNext->addMinutes($live->delay_minutes)
+            : null;
+        if ($expectedNext && $scheduleSource === 'open_dataset' && $live->last_reported_at
+            && $expectedNext->lt($live->last_reported_at->subMinutes(self::EXPECTED_ARRIVAL_TOLERANCE_MINUTES))) {
+            // The train has not reached the station yet, so the old timetable must be out of date.
+            $expectedNext = null;
+            $notes[] = 'The expected arrival is not shown because the open-dataset timetable for this train appears out of date.';
+        }
+
         if ($isDemo) {
             $notes[] = 'DEMO DATA for development. This is a timetable projection, not a real train position.';
         }
         if ($type === LocationType::Estimated) {
-            $notes[] = 'Position estimated by shifting the timetable by the provider-reported delay. It is not a GPS position.';
+            $notes[] = 'Position estimated from the station or delay reported by the provider. It is not a GPS position.';
         }
         if ($type === LocationType::Scheduled) {
             $notes[] = 'Position derived from the timetable assuming on-time running.';
+        }
+        if ($note = $adapter?->sourceNote()) {
+            $notes[] = $note;
         }
 
         return [
@@ -90,12 +117,11 @@ class LiveStatusService
             'speed_kmh' => $live->speed_kmh,
             'status_text' => $live->status_text,
             'last_station' => $this->station($live->lastStation),
-            'next_station' => $nextStop ? [
-                ...$this->station($nextStop->station),
+            'next_station' => $nextStation ? [
+                ...$this->station($nextStation),
                 'scheduled_arrival' => RailwayClock::local($scheduledNext),
-                'expected_arrival' => $scheduledNext && $live->delay_minutes !== null && ! $isDemo
-                    ? RailwayClock::local($scheduledNext->addMinutes($live->delay_minutes))
-                    : null,
+                'expected_arrival' => RailwayClock::local($expectedNext),
+                'schedule_source' => $scheduledNext ? $scheduleSource : null,
             ] : null,
             'progress_percent' => $projection->progressPercent,
             'provider' => $live->provider ? [
@@ -137,6 +163,7 @@ class LiveStatusService
                 ...$this->station($projection->nextStop->station),
                 'scheduled_arrival' => RailwayClock::local($projection->nextStopScheduledArrival),
                 'expected_arrival' => null,
+                'schedule_source' => $projection->nextStopScheduledArrival ? 'open_dataset' : null,
             ] : null,
             'progress_percent' => $projection->progressPercent,
             'provider' => null,

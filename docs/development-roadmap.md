@@ -1,6 +1,6 @@
 # RailVerse 3D — Development Roadmap
 
-Last updated: 2026-10-31
+Last updated: 2026-11-01
 
 ## Guiding constraints
 
@@ -32,8 +32,8 @@ Decisions (detailed in `railway-data-providers.md`):
 1. **Reference data**: the [datameet/railways](https://github.com/datameet/railways) dataset
    (CC0, collected ≈2016). Imported by an artisan command, never committed. Labelled
    "historical open dataset" everywhere it appears.
-2. **Live data**: `RailRadarProvider` adapter implemented, **disabled** until an API key and
-   commercial terms are confirmed.
+2. **Live data**: RailRadar (Developer plan). Adapter mapped to the real response and tested; enabled in
+   development, **disabled in production** until display/redistribution terms are confirmed.
 3. **Timetable projection**: positions derived from timetable data are classified `scheduled`
    and never shown as live.
 4. **Demo provider**: local development only, banner-labelled, never active in production.
@@ -68,7 +68,33 @@ Decisions (detailed in `railway-data-providers.md`):
   one bucket (production-readiness-report.md §7.5). On the VPS, confirm that real visitor IPs reach nginx and run
   `infra/scripts/verify-rate-limits.sh`.
 
-- Obtain RailRadar (or other) API key, verify response schema with a real payload, then enable.
+### RailRadar integration (provider chosen 2026-11-01; RailKit evaluated and rejected)
+
+Developer plan active from 2026-11-01 (30,000 requests/month, 30/min, confirmed by the API's rate-limit headers).
+Details in `railway-data-providers.md` (RailRadar).
+
+Done 2026-11-01:
+
+- Key hygiene: the example env files hold no key; the real key is only in `backend/.env`.
+- `RailRadarProvider::map()` matches the real response (checked with one call on a running train, 12626): hyphenated
+  statuses, `currentLocation`, `nextHalt`, `delayMinutes`, `distanceFromOriginKm`, route km markers. **The paid plan
+  also returns no coordinates.**
+- Classification: `trackingMode: none` / not started = prediction, not stored (except cancellations); `predicted`
+  stops are ignored; tracked trains get an `estimated` position interpolated by distance between stations we have
+  coordinates for; every RailRadar status carries a crowdsourced-data note.
+- Quota protection: 4 min cache, daily budget (900) with fallback to timetable, sync every 15 min only for trains that
+  may be running today and within half the budget, 429/quota back-off.
+- Tests: fixture mapping, classification, at-station, budget, 429 and quota pauses, interpolation, sync filtering
+  (backend 80 tests).
+
+Still open:
+
+1. **Before going public:** read `railradar.in/terms` for public display and redistribution rights; confirm the
+   attribution wording. Only then set `RAILRADAR_ENABLED=true` in production.
+2. Update the readiness report and the About page (it still says the adapter is disabled) when enabling.
+3. Journeys that started yesterday (multi-day trains) are only fetched on demand, not by `tracking:sync`.
+4. Plan: move to **Growth** (₹2,999; 100,000/month) when usage regularly passes about 1,000 calls/day. Renewal is
+   manual every month; an expired plan drops to the free 100/month (the adapter then pauses on 429).
 - Verify running days per train (absent from the open dataset) via a licensed source.
 - Replace straight-line station connections with real track geometry when a licensed source exists.
 - Add Laravel Reverb for push updates once a live provider is active (polling is used until then).

@@ -4,7 +4,8 @@ use App\Domain\Providers\Models\ProviderSyncLog;
 use App\Domain\Tracking\Models\TrainStatusHistory;
 use Illuminate\Support\Facades\Schedule;
 
-Schedule::command('railverse:tracking:sync')->everyFiveMinutes()->withoutOverlapping();
+// Every 15 min keeps a watched running train to ~4 calls/hour; the daily budget caps the total.
+Schedule::command('railverse:tracking:sync')->everyFifteenMinutes()->withoutOverlapping();
 
 // Development only: the command exits immediately unless the demo provider is configured.
 Schedule::command('railverse:demo:refresh')->everyMinute()->withoutOverlapping()->environments(['local']);

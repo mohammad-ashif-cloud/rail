@@ -124,7 +124,8 @@ export function JourneyTracker({ trainNumber, stops, maxDay }: { trainNumber: st
                 <div className="fw-semibold text-truncate">{live.next_station?.name ?? '—'}</div>
                 {live.next_station && (
                   <div className="small text-muted-rv">
-                    Scheduled {formatLocalTime(live.next_station.scheduled_arrival)}
+                    {live.next_station.schedule_source === 'open_dataset' ? 'Historical timetable' : 'Scheduled'}{' '}
+                    {formatLocalTime(live.next_station.scheduled_arrival)}
                     {live.next_station.expected_arrival && <> · expected {formatLocalTime(live.next_station.expected_arrival)}</>}
                   </div>
                 )}

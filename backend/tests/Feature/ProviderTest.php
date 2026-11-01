@@ -49,24 +49,101 @@ class ProviderTest extends TestCase
         $this->assertFalse(app(ProviderManager::class)->adapter('demo')->isConfigured());
     }
 
-    public function test_maps_valid_response_with_coordinates_as_reported(): void
+    /** Fake data in the shape of a real RailRadar response (verified 2026-11-01). */
+    private function fixture(array $data = []): array
     {
-        $status = app(RailRadarProvider::class)->map([
-            'success' => true,
-            'data' => [
-                'trainNumber' => '90001', 'status' => 'Running', 'delayMinutes' => 12, 'speedKmh' => 88,
-                'currentLocation' => ['latitude' => 21.2, 'longitude' => 76.1],
-                'lastStation' => ['code' => 'tbbb'], 'lastUpdatedAt' => '2026-10-31T05:00:00Z',
-            ],
-            'meta' => ['timestamp' => '2026-10-31T05:01:00Z'],
-        ], '90001', $this->date);
+        $body = json_decode(file_get_contents(base_path('tests/Fixtures/railradar/live-running.json')), true);
+        $body['data'] = array_replace_recursive($body['data'], $data);
 
+        return $body;
+    }
+
+    public function test_maps_real_response_shape(): void
+    {
+        $status = app(RailRadarProvider::class)->map($this->fixture(), '90001', $this->date);
+
+        // The observation is reported; the API has no coordinates, so none are passed on.
         $this->assertSame(LocationType::Reported, $status->locationType);
+        $this->assertFalse($status->hasPosition());
         $this->assertSame(RunningStatus::Running, $status->runningStatus);
-        $this->assertSame(21.2, $status->latitude);
-        $this->assertSame(12, $status->delayMinutes);
+        $this->assertSame(10, $status->delayMinutes);
+        $this->assertNull($status->speedKmh);
         $this->assertSame('TBBB', $status->lastStationCode);
-        $this->assertSame('2026-10-31T05:00:00+00:00', $status->reportedAt->toIso8601String());
+        $this->assertSame('TCCC', $status->nextStationCode);
+        $this->assertSame(48.0, $status->distanceKm);
+        $this->assertSame(['TAAA', 'TBBB', 'TPAS', 'TCCC'], array_column($status->routeKm, 'code'));
+        $this->assertSame(60.0, $status->routeKm[2]['km']);
+        $this->assertSame('2026-10-31T05:45:00+00:00', $status->reportedAt->toIso8601String());
+    }
+
+    public function test_train_at_station_has_no_route_distance(): void
+    {
+        $status = app(RailRadarProvider::class)->map(
+            $this->fixture(['currentLocation' => ['status' => 'at-station', 'distanceFromLastStationKm' => 0]]), '90001', $this->date,
+        );
+
+        $this->assertSame(RunningStatus::AtStation, $status->runningStatus);
+        $this->assertSame('TBBB', $status->lastStationCode);
+        $this->assertNull($status->distanceKm);
+        $this->assertSame([], $status->routeKm);
+    }
+
+    public function test_untracked_and_not_started_responses_are_predictions_not_observations(): void
+    {
+        $provider = app(RailRadarProvider::class);
+
+        $this->assertNull($provider->map($this->fixture(['trackingMode' => 'none']), '90001', $this->date));
+        $this->assertNull($provider->map($this->fixture(['status' => 'not-started']), '90001', $this->date));
+
+        $cancelled = $provider->map($this->fixture(['trackingMode' => 'none', 'status' => 'cancelled']), '90001', $this->date);
+        $this->assertSame(RunningStatus::Cancelled, $cancelled->runningStatus);
+        $this->assertSame(LocationType::Unknown, $cancelled->locationType);
+        $this->assertNull($cancelled->delayMinutes);
+        $this->assertNull($cancelled->lastStationCode);
+    }
+
+    public function test_rate_limit_pauses_provider_without_further_calls(): void
+    {
+        Http::fake(['api.railradar.in/*' => Http::response(['message' => 'slow down'], 429, ['Retry-After' => '120'])]);
+        $manager = app(ProviderManager::class);
+
+        $this->assertNull($manager->liveStatus('90001', $this->date));
+        $this->assertNull($manager->liveStatus('90002', $this->date));
+
+        Http::assertSentCount(1);
+        $this->assertTrue($manager->paused($manager->adapter('railradar')));
+        $this->assertSame(429, ProviderSyncLog::query()->value('response_code'));
+
+        $this->travel(121)->seconds();
+        $this->assertFalse($manager->paused($manager->adapter('railradar')));
+    }
+
+    public function test_exhausted_monthly_quota_pauses_for_hours(): void
+    {
+        Http::fake(['api.railradar.in/*' => Http::response(['message' => 'quota'], 429, ['x-ratelimit-remaining-month' => '0'])]);
+        $manager = app(ProviderManager::class);
+
+        $manager->liveStatus('90001', $this->date);
+        $this->travel(5)->hours();
+
+        $this->assertTrue($manager->paused($manager->adapter('railradar')));
+        $this->assertStringContainsString('quota exhausted', (string) ProviderSyncLog::query()->value('error_message'));
+    }
+
+    public function test_daily_budget_stops_calls(): void
+    {
+        config(['railverse.providers.railradar.daily_budget' => 2]);
+        Http::fake(['api.railradar.in/*' => Http::response(['success' => true, 'data' => []])]);
+        $manager = app(ProviderManager::class);
+
+        foreach (['90001', '90002', '90003'] as $number) {
+            $manager->liveStatus($number, $this->date);
+        }
+        // Cached answers do not count against the budget.
+        $manager->liveStatus('90001', $this->date);
+
+        Http::assertSentCount(2);
+        $this->assertSame(0, $manager->budgetRemaining($manager->adapter('railradar')));
     }
 
     public function test_rejects_invalid_envelopes(): void
@@ -125,7 +202,7 @@ class ProviderTest extends TestCase
     {
         Http::fake(['api.railradar.in/*' => Http::response([
             'success' => true,
-            'data' => ['trainNumber' => '90001', 'status' => 'Running', 'delayMinutes' => 5],
+            'data' => ['trainNumber' => '90001', 'status' => 'running', 'trackingMode' => 'real-time', 'delayMinutes' => 5],
             'meta' => ['timestamp' => now()->toIso8601String()],
         ])]);
         RailwayProvider::query()->where('key', 'railradar')->update(['failure_count' => 3]);

@@ -44,6 +44,11 @@ class DemoProvider implements RailwayDataProvider
         return ['live_status'];
     }
 
+    public function sourceNote(): ?string
+    {
+        return null; // the DEMO note is added wherever demo data is shown
+    }
+
     public function liveStatus(string $trainNumber, CarbonImmutable $journeyDate): ?ProviderLiveStatus
     {
         $train = Train::query()->where('train_number', $trainNumber)->with('stops.station')->first();

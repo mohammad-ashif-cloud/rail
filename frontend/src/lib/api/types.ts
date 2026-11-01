@@ -85,7 +85,14 @@ export interface LiveStatus {
   speed_kmh: number | null;
   status_text: string | null;
   last_station: StationRef | null;
-  next_station: (StationRef & { scheduled_arrival: string | null; expected_arrival: string | null }) | null;
+  next_station:
+    | (StationRef & {
+        scheduled_arrival: string | null;
+        expected_arrival: string | null;
+        /** provider = the provider's current timetable; open_dataset = historical (about 2016) timetable */
+        schedule_source: 'provider' | 'open_dataset' | null;
+      })
+    | null;
   progress_percent: number | null;
   provider: ProviderRef | null;
   last_reported_at: string | null;
