@@ -94,6 +94,13 @@ Live response (`data`):
 `scheduled` (timetable, assumes on-time running), `unknown`. `freshness.state`: `fresh` (≤ 5 min), `stale` (≤ 30 min),
 `expired`, `not_applicable` (timetable), `unknown`.
 
+### Passenger-shared positions
+
+`POST /trains/{number}/crowd-samples {date, token, latitude, longitude, accuracy, speed?, recorded_at (epoch ms), simulated?}`
+(`throttle:crowd`, anonymous): one GPS fix a passenger chose to share. Always `202` with `{accepted, reason}`; reasons
+and checks in `docs/crowd-positions.md`. Live status `location` may then carry `basis: "passengers"`,
+`contributors` and `reported_at`; radar rows carry `position_basis`, `passenger_count` and `position_reported_at`.
+
 ## Stations
 
 | Endpoint | Description |

@@ -63,6 +63,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('tools', fn (Request $request) => Limit::perMinute($max('tools'))->by('tools:'.VisitorKey::for($request)));
         RateLimiter::for('pnr', fn (Request $request) => Limit::perMinute($max('pnr'))->by('pnr:'.VisitorKey::for($request)));
 
+        // Anonymous passenger position sharing: per visitor, never shared with cache fills.
+        RateLimiter::for('crowd', fn (Request $request) => Limit::perMinute($max('crowd'))->by('crowd:'.VisitorKey::for($request)));
+
         // Signed-in features: per user, applied after auth:sanctum so the user is resolved.
         RateLimiter::for('user', fn (Request $request) => Limit::perMinute($max('user'))->by('user:'.$request->user()?->getAuthIdentifier()));
 

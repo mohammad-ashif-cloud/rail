@@ -25,6 +25,11 @@ export interface JourneyPack {
   status: { live: LiveStatus; fetchedAt: string } | null;
   /** Optional destination alarm (added after version 1 shipped; absent on older packs). */
   alarm?: DestinationAlarm | null;
+  /**
+   * Opt-in sharing of this phone's position for this journey (off unless the passenger turns it on). The token is
+   * random and only identifies this journey's points on the server (docs/crowd-positions.md).
+   */
+  share?: { enabled: boolean; token: string } | null;
 }
 
 export const packId = (trainNumber: string, journeyDate: string) => `${trainNumber}:${journeyDate}`;

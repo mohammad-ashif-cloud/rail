@@ -94,6 +94,25 @@ return [
         'cancellation_cooldown_minutes' => 1440,
     ],
 
+    /*
+    | Passenger-shared positions (opt-in, anonymous): see docs/crowd-positions.md.
+    | Raw GPS points are deleted after `retention_minutes`; only the aggregated train position is ever shown.
+    */
+    'crowd' => [
+        'retention_minutes' => 60,
+        // Phones that reported within this window make up the train's current position.
+        'window_minutes' => 5,
+        'max_accuracy_m' => 200,
+        // Distance from the train's route (straight lines between stations, so curves need slack).
+        'off_route_km' => 12,
+        'max_speed_kmh' => 200,
+        'max_fix_age_seconds' => 120,
+        // One point per phone per this many seconds; more frequent ones are ignored.
+        'min_interval_seconds' => 15,
+        // A train is rarely early: a position whose scheduled time is further ahead than this is another train.
+        'max_ahead_minutes' => 60,
+    ],
+
     // Web push delivery of alert notifications (VAPID, RFC 8292). Off while either key is empty.
     'push' => [
         'vapid_public_key' => env('WEB_PUSH_VAPID_PUBLIC_KEY'),
@@ -118,6 +137,8 @@ return [
         'tools' => (int) env('RAILVERSE_RATE_TOOLS', 20),
         'pnr' => (int) env('RAILVERSE_RATE_PNR', 6),
         'user' => (int) env('RAILVERSE_RATE_USER', 120),
+        // Passenger position sharing: one phone sends about 2 per minute; the margin covers a family on one IP.
+        'crowd' => (int) env('RAILVERSE_RATE_CROWD', 20),
         'auth_per_ip' => (int) env('RAILVERSE_RATE_AUTH_IP', 10),
         'auth_per_account' => (int) env('RAILVERSE_RATE_AUTH_ACCOUNT', 5),
         'frontend_cache_fill' => (int) env('RAILVERSE_RATE_FRONTEND_CACHE_FILL', 3000),

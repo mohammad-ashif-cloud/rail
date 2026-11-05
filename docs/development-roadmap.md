@@ -145,7 +145,13 @@ estimate, never `expected_arrival`. Without a fix, the timetable fallback is lab
   - [x] On-board station list: optional "stations passed without stopping" toggle and "Passing X (no stop)"
   - [ ] Real phone test (long journey, battery optimisation on Xiaomi/Samsung/Oppo/Vivo)
   - [ ] Release: application id confirmation, keystore, Play listing and background-location declaration
-- [ ] **Phase 4 — crowdsourced positions (opt-in)**: consent, anonymisation, on-train validation, anti-spoofing
+- [x] **Phase 4 — crowdsourced positions (opt-in)** (2026-11-05; docs/crowd-positions.md)
+  - [x] Anyone, anonymously; per-journey opt-in switch with disclosure; HMAC'd random token; no IP/account stored
+  - [x] Checks: route, timetable (not >60 min early), accuracy, freshness, per-phone speed and rate, mock locations
+  - [x] Median of phones in the last 5 min; shown as `reported` with `basis: passengers` and the phone count
+  - [x] Raw points deleted after 1 hour; About page "Sharing your position"
+  - [ ] Nearby trains: use passenger positions too (currently live status and radar only)
+  - [ ] Privacy policy page / legal review before launch (location is personal data under India's DPDP Act)
 - [ ] Open question: RailRadar terms for storing track geometry / status on the device (OSM geometry with ODbL
       attribution as the fallback)
 

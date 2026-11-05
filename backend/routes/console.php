@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Crowd\Services\CrowdSampleService;
 use App\Domain\Providers\Models\ProviderSyncLog;
 use App\Domain\Tracking\Models\TrainStatusHistory;
 use Illuminate\Support\Facades\Schedule;
@@ -16,3 +17,6 @@ Schedule::call(function () {
 })->daily()->name('railverse:prune')->withoutOverlapping();
 
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
+
+// Passengers' raw GPS points are kept for at most an hour (railverse.crowd.retention_minutes).
+Schedule::call(fn () => app(CrowdSampleService::class)->prune())->everyTenMinutes()->name('railverse:crowd:prune')->withoutOverlapping();

@@ -116,7 +116,17 @@ export interface LiveStatus {
   /** Timetable behind the scheduled times and projections. */
   timetable_source?: TimetableSource;
   running_status: RunningStatus;
-  location: { type: LocationType; label: string; latitude: number | null; longitude: number | null };
+  location: {
+    type: LocationType;
+    label: string;
+    latitude: number | null;
+    longitude: number | null;
+    /** Set when the position comes from passengers' shared phone GPS (opt-in), not from a provider. */
+    basis?: 'passengers';
+    /** Number of passengers' phones behind the position (basis passengers). */
+    contributors?: number;
+    reported_at?: string;
+  };
   delay_minutes: number | null;
   speed_kmh: number | null;
   status_text: string | null;
@@ -188,6 +198,10 @@ export interface RadarTrain {
   next_expected_arrival?: string | null;
   provider_key: string | null;
   provider_name?: string | null;
+  /** passengers = shared phone GPS (opt-in) newer than any provider report; absent on older APIs. */
+  position_basis?: 'provider' | 'passengers';
+  passenger_count?: number | null;
+  position_reported_at?: string | null;
   is_demo: boolean;
   last_reported_at: string | null;
   freshness: Freshness;

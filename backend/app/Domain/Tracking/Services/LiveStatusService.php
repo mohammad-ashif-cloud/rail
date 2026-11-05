@@ -2,6 +2,7 @@
 
 namespace App\Domain\Tracking\Services;
 
+use App\Domain\Crowd\Services\CrowdPositionService;
 use App\Domain\Providers\Services\ProviderManager;
 use App\Domain\Railway\Enums\JourneyPhase;
 use App\Domain\Railway\Enums\LocationType;
@@ -46,6 +47,7 @@ class LiveStatusService
         private readonly FreshnessEvaluator $freshness,
         private readonly JourneyTimeline $timeline,
         private readonly TrainInsightsService $insights,
+        private readonly CrowdPositionService $crowd,
     ) {}
 
     /**
@@ -61,7 +63,44 @@ class LiveStatusService
         // RailRadar's current timetable, when available: does the train start its journey on this weekday?
         $runsOn = $this->insights->runsOn($train->train_number, $journeyDate);
 
-        return $this->withRunningDays($this->resolve($train, $journeyDate, $phase, $projection, $now, $runsOn), $train, $journeyDate, $runsOn);
+        $status = $this->withRunningDays($this->resolve($train, $journeyDate, $phase, $projection, $now, $runsOn), $train, $journeyDate, $runsOn);
+
+        return $phase === JourneyPhase::Current ? $this->withPassengerPosition($status, $train, $journeyDate, $now) : $status;
+    }
+
+    /**
+     * Passengers' shared GPS (opt-in, see docs/crowd-positions.md) replaces the location when it is newer than the
+     * provider's. It is a real observation, so `reported`, but always marked `basis: passengers` with the number of
+     * phones; delay, stations and the timeline stay as reported by the provider (nothing is derived from it).
+     *
+     * @param  array<string, mixed>  $status
+     * @return array<string, mixed>
+     */
+    private function withPassengerPosition(array $status, Train $train, CarbonImmutable $journeyDate, CarbonImmutable $now): array
+    {
+        $journeyId = TrainJourney::query()->where('train_id', $train->id)->whereDate('journey_date', $journeyDate->format('Y-m-d'))->value('id');
+        $crowd = $journeyId ? ($this->crowd->forJourneys([(int) $journeyId], $now)[(int) $journeyId] ?? null) : null;
+        $providerAt = $status['last_reported_at'] ? CarbonImmutable::parse($status['last_reported_at']) : null;
+        $providerReported = $status['location']['type'] === LocationType::Reported->value;
+        if ($crowd === null || ($providerReported && $providerAt !== null && $providerAt->gte($crowd['reported_at']))) {
+            return $status;
+        }
+
+        $phones = $crowd['contributors'];
+        $status['location'] = [
+            'type' => LocationType::Reported->value,
+            'label' => $phones === 1 ? "Reported by 1 passenger's phone" : "Reported by {$phones} passengers' phones",
+            'latitude' => $crowd['latitude'],
+            'longitude' => $crowd['longitude'],
+            'basis' => 'passengers',
+            'contributors' => $phones,
+            'reported_at' => $crowd['reported_at']->toIso8601String(),
+        ];
+        $status['speed_kmh'] ??= $crowd['speed_kmh'];
+        $status['notes'][] = ($phones === 1 ? 'Position from the GPS of a passenger' : "Position from the GPS of {$phones} passengers")
+            .' on this train who chose to share it. It is checked against the route and timetable, but it is not an official report.';
+
+        return $status;
     }
 
     /**

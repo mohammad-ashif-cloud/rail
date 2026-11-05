@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domain\Crowd\Services\CrowdSampleService;
+use App\Domain\Railway\Support\RailwayClock;
 use App\Domain\Routes\Services\RouteService;
 use App\Domain\Tracking\Services\DisruptionService;
 use App\Domain\Tracking\Services\LiveStatusService;
@@ -15,9 +17,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\JourneyDateRequest;
 use App\Http\Requests\Api\V1\NearbyTrainsRequest;
 use App\Http\Requests\Api\V1\SearchRequest;
+use App\Http\Requests\Api\V1\StoreCrowdSampleRequest;
 use App\Http\Requests\Api\V1\TravelQueryRequest;
 use App\Http\Resources\V1\TrainResource;
 use App\Http\Resources\V1\TrainStopResource;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -70,6 +74,25 @@ class TrainController extends Controller
 
         return response()->json(['data' => $live->forTrain($train, $request->journeyDate())])
             ->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * A GPS fix a passenger chose to share (opt-in, anonymous; docs/crowd-positions.md). 202 either way: the answer
+     * says whether it was used, so the phone can tell its user why not (e.g. "you are not on this train's route").
+     */
+    public function crowdSample(string $number, StoreCrowdSampleRequest $request, CrowdSampleService $crowd): JsonResponse
+    {
+        $result = $crowd->ingest($this->find($number), RailwayClock::journeyDate($request->validated('date')), [
+            'token' => $request->validated('token'),
+            'latitude' => (float) $request->validated('latitude'),
+            'longitude' => (float) $request->validated('longitude'),
+            'accuracy_m' => (float) $request->validated('accuracy'),
+            'speed_mps' => $request->validated('speed') !== null ? (float) $request->validated('speed') : null,
+            'recorded_at' => CarbonImmutable::createFromTimestampMsUTC((int) $request->validated('recorded_at')),
+            'simulated' => (bool) ($request->validated('simulated') ?? false),
+        ]);
+
+        return response()->json(['data' => $result], 202)->header('Cache-Control', 'no-store');
     }
 
     /**

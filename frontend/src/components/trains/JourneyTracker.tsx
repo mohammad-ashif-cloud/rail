@@ -246,7 +246,7 @@ export function JourneyTracker({
           <section className="rv-card mb-3" aria-label="Route map">
             <div className="d-flex justify-content-between align-items-baseline gap-2 mb-2">
               <h2 className="h5 mb-0">Route</h2>
-              {live && live.location.type !== 'unknown' && live.phase !== 'future' && <LocationBadge type={live.location.type} />}
+              {live && live.location.type !== 'unknown' && live.phase !== 'future' && <LocationBadge type={live.location.type} passengers={live.location.contributors} />}
             </div>
             <JourneyMap
               rows={rows}
@@ -332,7 +332,7 @@ function StatusBody({ live }: { live: LiveStatus }) {
           {live.phase === 'past' && live.timeline_basis === 'none' ? 'Historical timetable' : live.phase_label}
         </span>
         {hasRunningData && <span className="rv-chip">{RUNNING_STATUS_LABELS[live.running_status]}</span>}
-        {live.location.type !== 'unknown' && <LocationBadge type={live.location.type} />}
+        {live.location.type !== 'unknown' && <LocationBadge type={live.location.type} passengers={live.location.contributors} />}
         {live.provider && <FreshnessBadge freshness={live.freshness} />}
         {live.provider?.is_demo && <DemoBadge />}
       </div>
@@ -409,7 +409,7 @@ function StatusBody({ live }: { live: LiveStatus }) {
       <dl className="small mb-0 text-muted-rv">
         <div>
           <dt className="d-inline fw-normal text-faint">Source: </dt>
-          <dd className="d-inline">{live.provider ? (live.provider.is_demo ? 'Demo data (development only)' : 'Live running data') : 'Timetable (no running data for this date)'}</dd>
+          <dd className="d-inline">{live.provider ? (live.provider.is_demo ? 'Demo data (development only)' : 'Live running data') : live.location.basis === 'passengers' ? "Passengers' GPS (position only; no delay or station reports)" : 'Timetable (no running data for this date)'}</dd>
         </div>
         <div>
           <dt className="d-inline fw-normal text-faint">Last reported: </dt>

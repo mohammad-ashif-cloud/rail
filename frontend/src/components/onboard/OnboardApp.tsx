@@ -16,6 +16,7 @@ import { DemoBadge, LocationBadge } from '@/components/ui/Badges';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { isNativeApp } from '@/lib/native/platform';
 import { DestinationAlarmCard } from './DestinationAlarmCard';
+import { ShareCard } from './ShareCard';
 import { useOnboardTracking, type TrackingReading, type TrackingState } from './useOnboardTracking';
 
 const subscribeOnline = (notify: () => void) => {
@@ -175,7 +176,7 @@ function OnboardJourney({ pack, online, onUpdate }: { pack: JourneyPack; online:
           )}
         </div>
 
-        <TrackingBody state={tracking.state} reading={tracking.reading} total={model.line.totalKm} stops={model.stops} now={now} />
+        <TrackingBody state={tracking.state} reading={tracking.reading} total={model.line.totalKm} stops={model.stops} now={now} sharing={pack.share?.enabled === true} />
 
         {(tracking.state === 'on' || tracking.state === 'starting') && !isNativeApp() && (
           <div className="form-check form-switch small mt-3 mb-0">
@@ -195,6 +196,8 @@ function OnboardJourney({ pack, online, onUpdate }: { pack: JourneyPack; online:
       </section>
 
       {!located && <TimetableCard position={scheduled} />}
+
+      <ShareCard pack={pack} reading={tracking.reading} trackingOn={tracking.state === 'on'} online={online} onUpdate={onUpdate} />
 
       <DestinationAlarmCard pack={pack} halts={halts} gps={gps} now={now} trackingOn={tracking.state === 'on' || tracking.state === 'starting'} onUpdate={onUpdate} />
 
@@ -309,17 +312,23 @@ function TrackingBody({
   total,
   stops,
   now,
+  sharing,
 }: {
   state: TrackingState;
   reading: TrackingReading | null;
   total: number;
   stops: PlacedStop[];
   now: number;
+  /** The passenger opted in to share this journey's position (the privacy note must say so). */
+  sharing: boolean;
 }) {
   if (state === 'off') {
     return (
       <p className="small text-muted-rv mb-0">
-        GPS works without mobile data. Your position stays on this device; it is not sent anywhere.
+        GPS works without mobile data.{' '}
+        {sharing
+          ? "You chose to share this journey's position (see \"Share this train's position\" below); nothing else leaves this device."
+          : 'Your position stays on this device; it is not sent anywhere.'}
         {isNativeApp() && ' Tracking continues with the screen off; Android shows a notification while it runs.'}
       </p>
     );
@@ -472,7 +481,7 @@ function SavedStatusCard({ pack, online, now, onUpdate }: { pack: JourneyPack; o
         <>
           <div className="d-flex flex-wrap gap-2 mb-2">
             <span className="rv-chip">{RUNNING_STATUS_LABELS[live.running_status]}</span>
-            {live.location.type !== 'unknown' && <LocationBadge type={live.location.type} />}
+            {live.location.type !== 'unknown' && <LocationBadge type={live.location.type} passengers={live.location.contributors} />}
             {live.provider?.is_demo && <DemoBadge />}
           </div>
           <dl className="small text-muted-rv mb-0">

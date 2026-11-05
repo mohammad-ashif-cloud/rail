@@ -2,6 +2,7 @@
 
 namespace App\Domain\Tracking\Services;
 
+use App\Domain\Crowd\Services\CrowdPositionService;
 use App\Domain\Providers\Models\RailwayProvider;
 use App\Domain\Providers\Services\ProviderManager;
 use App\Domain\Railway\Enums\LocationType;
@@ -9,9 +10,11 @@ use App\Domain\Railway\Support\Geo;
 use App\Domain\Railway\Support\RailwayClock;
 use App\Domain\Routes\Models\TrainRoute;
 use App\Domain\Stations\Models\Station;
+use App\Domain\Tracking\Models\TrainJourney;
 use App\Domain\Tracking\Models\TrainLiveStatus;
 use App\Domain\Trains\Models\Train;
 use App\Domain\Trains\Support\TrainClassifier;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -23,6 +26,7 @@ class RadarService
     public function __construct(
         private readonly ProviderManager $providers,
         private readonly FreshnessEvaluator $freshness,
+        private readonly CrowdPositionService $crowd,
     ) {}
 
     /**
@@ -82,7 +86,7 @@ class RadarService
             ->leftJoin('stations as next_station', 'next_station.id', '=', 'train_live_status.next_station_id')
             ->select([
                 'trains.train_number', 'trains.name', 'trains.train_type',
-                'train_journeys.journey_date', 'train_journeys.running_status',
+                'train_live_status.journey_id', 'train_journeys.journey_date', 'train_journeys.running_status',
                 'train_live_status.latitude', 'train_live_status.longitude', 'train_live_status.location_type',
                 'train_live_status.delay_minutes', 'train_live_status.speed_kmh', 'train_live_status.last_reported_at',
                 'train_live_status.next_scheduled_arrival',
@@ -99,9 +103,16 @@ class RadarService
         $now = RailwayClock::now();
         $demoKeys = collect($this->providers->adapters())->filter->isDemo()->keys()->all();
         $rows = $query->get();
+        // Passengers' shared GPS (aggregated, see CrowdPositionService) for journeys with recent points.
+        $crowd = $this->crowd->forJourneys($this->crowd->activeJourneyIds($now), $now);
 
-        $data = $rows->map(function (TrainLiveStatus $row) use ($now, $demoKeys) {
+        $data = $rows->map(function (TrainLiveStatus $row) use ($now, $demoKeys, $crowd) {
             $isDemo = in_array($row->provider_key, $demoKeys, true);
+            $passengers = $crowd[$row->journey_id] ?? null;
+            // Newer than the provider's own report, and never mixed into demo data.
+            if ($passengers !== null && ($isDemo || ($row->location_type === LocationType::Reported && $row->last_reported_at?->gte($passengers['reported_at'])))) {
+                $passengers = null;
+            }
             $class = TrainClassifier::classify($row->train_type, $row->name);
             // Only the provider's own timetable is used here; the open-dataset fallback needs the full route (see LiveStatusService).
             $scheduledNext = $row->next_station_code !== null ? $row->next_scheduled_arrival : null;
@@ -115,9 +126,12 @@ class RadarService
                 'category_basis' => $class['basis'],
                 'journey_date' => substr((string) $row->journey_date, 0, 10),
                 'running_status' => $row->running_status,
-                'latitude' => $row->latitude,
-                'longitude' => $row->longitude,
-                'location_type' => $row->location_type->value,
+                'latitude' => $passengers['latitude'] ?? $row->latitude,
+                'longitude' => $passengers['longitude'] ?? $row->longitude,
+                'location_type' => $passengers ? LocationType::Reported->value : $row->location_type->value,
+                'position_basis' => $passengers ? 'passengers' : 'provider',
+                'passenger_count' => $passengers['contributors'] ?? null,
+                'position_reported_at' => ($passengers['reported_at'] ?? $row->last_reported_at)?->toIso8601String(),
                 'delay_minutes' => $row->delay_minutes,
                 'speed_kmh' => $row->speed_kmh,
                 'next_station_code' => $row->next_station_code,
@@ -132,6 +146,8 @@ class RadarService
             ];
         })->values()->all();
 
+        $data = [...$data, ...$this->passengerOnly(array_diff_key($crowd, array_flip($rows->pluck('journey_id')->all())), $filters, $now)];
+
         return [
             'data' => $data,
             'meta' => [
@@ -142,6 +158,57 @@ class RadarService
                 'generated_at' => $now->toIso8601String(),
             ],
         ];
+    }
+
+    /**
+     * Journeys only passengers are reporting (no provider observation in the window).
+     *
+     * @param  array<int, array{latitude: float, longitude: float, speed_kmh: ?int, contributors: int, reported_at: CarbonImmutable}>  $crowd
+     * @param  array{type?: ?string, limit?: int}  $filters
+     * @return list<array<string, mixed>>
+     */
+    private function passengerOnly(array $crowd, array $filters, CarbonImmutable $now): array
+    {
+        if ($crowd === []) {
+            return [];
+        }
+        $journeys = TrainJourney::query()
+            ->whereIn('train_journeys.id', array_keys($crowd))
+            ->join('trains', 'trains.id', '=', 'train_journeys.train_id')
+            ->when(! empty($filters['type']), fn ($q) => $q->where('trains.train_type', $filters['type']))
+            ->get(['train_journeys.id', 'train_journeys.journey_date', 'train_journeys.running_status', 'trains.train_number', 'trains.name', 'trains.train_type']);
+
+        return $journeys->map(function (TrainJourney $j) use ($crowd, $now) {
+            $p = $crowd[$j->id];
+            $class = TrainClassifier::classify($j->train_type, $j->name);
+
+            return [
+                'train_number' => $j->train_number,
+                'name' => $j->name,
+                'train_type' => $j->train_type,
+                'category' => $class['category']->value,
+                'category_basis' => $class['basis'],
+                'journey_date' => substr((string) $j->journey_date, 0, 10),
+                'running_status' => $j->running_status?->value,
+                'latitude' => $p['latitude'],
+                'longitude' => $p['longitude'],
+                'location_type' => LocationType::Reported->value,
+                'position_basis' => 'passengers',
+                'passenger_count' => $p['contributors'],
+                'position_reported_at' => $p['reported_at']->toIso8601String(),
+                'delay_minutes' => null,
+                'speed_kmh' => $p['speed_kmh'],
+                'next_station_code' => null,
+                'next_station_name' => null,
+                'next_scheduled_arrival' => null,
+                'next_expected_arrival' => null,
+                'provider_key' => null,
+                'provider_name' => null,
+                'is_demo' => false,
+                'last_reported_at' => $p['reported_at']->toIso8601String(),
+                'freshness' => $this->freshness->evaluate($p['reported_at'], LocationType::Reported, $now),
+            ];
+        })->values()->all();
     }
 
     /**

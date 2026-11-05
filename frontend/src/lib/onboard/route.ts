@@ -42,6 +42,8 @@ export interface Fix {
   /** m/s from the device, null when it did not report one. */
   speed: number | null;
   timestamp: number;
+  /** Android reports locations from mock-location apps; those are never shared. */
+  simulated?: boolean;
 }
 
 export interface Located {

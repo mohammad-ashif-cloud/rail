@@ -179,7 +179,7 @@ export function JourneyTimeline({ rows, live, journeyDate, selected, scrollToSel
                       position between <strong>{segmentName(rows, segment.from)}</strong> and <strong>{segmentName(rows, segment.to)}</strong>
                       {live.location.type !== 'reported' && ' — not a GPS position'}
                     </span>
-                    <LocationBadge type={live.location.type} />
+                    <LocationBadge type={live.location.type} passengers={live.location.contributors} />
                   </div>
                 )}
                 {stop.station && (

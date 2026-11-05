@@ -112,7 +112,7 @@ export function RadarPanel({ overview, network, trains, visible, refreshedAt, ro
               <span className="rv-badge rv-cat-badge" title={CATEGORY_BASIS_LABELS[selected.category_basis ?? 'none']}>
                 {CATEGORY_STYLES[categoryOf(selected)].label}
               </span>
-              <LocationBadge type={selected.location_type} />
+              <LocationBadge type={selected.location_type} passengers={selected.passenger_count} />
               <FreshnessBadge freshness={selected.freshness} />
               {selected.is_demo && <DemoBadge />}
             </div>
@@ -149,7 +149,7 @@ export function RadarPanel({ overview, network, trains, visible, refreshedAt, ro
                 </>
               )}
               <dt className="col-5 text-faint fw-normal">Data</dt>
-              <dd className="col-7 mb-0">{selected.is_demo ? 'Demo (development only)' : selected.provider_key ? 'Live running data' : 'Timetable'}</dd>
+              <dd className="col-7 mb-0">{selected.is_demo ? 'Demo (development only)' : selected.position_basis === 'passengers' ? `Passengers' GPS (${selected.passenger_count ?? 1} ${selected.passenger_count === 1 ? 'phone' : 'phones'})` : selected.provider_key ? 'Live running data' : 'Timetable'}</dd>
               <dt className="col-5 text-faint fw-normal">Last report</dt>
               <dd className="col-7 mb-0">
                 {selected.last_reported_at ? `${formatLocalTime(selected.last_reported_at)} IST` : 'Not reported'}
@@ -248,7 +248,7 @@ export function RadarPanel({ overview, network, trains, visible, refreshedAt, ro
                     <span className="text-truncate flex-grow-1">
                       <span className="rv-mono">{t.train_number}</span> {t.name}
                     </span>
-                    {t.is_demo ? <DemoBadge /> : <LocationBadge type={t.location_type} />}
+                    {t.is_demo ? <DemoBadge /> : <LocationBadge type={t.location_type} passengers={t.passenger_count} />}
                   </button>
                 </li>
               ))}

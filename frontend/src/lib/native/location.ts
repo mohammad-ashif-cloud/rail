@@ -37,6 +37,7 @@ export async function watchLocation(onFix: (fix: Fix) => void, onError: (error: 
           accuracy: location.accuracy,
           speed: location.speed,
           timestamp: location.time ?? Date.now(),
+          simulated: location.simulated,
         });
       },
     );
