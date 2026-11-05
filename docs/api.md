@@ -124,7 +124,7 @@ and checks in `docs/crowd-positions.md`. Live status `location` may then carry `
 
 | Endpoint | Description |
 |---|---|
-| `POST /auth/register` `{name,email,password}` | Password ≥ 10 characters with letters and numbers. `201 {user, token, expires_at}` (30-day token) |
+| `POST /auth/register` `{name,email,password,adult}` | Password ≥ 10 characters with letters and numbers; `adult` must be accepted (18 or older; its time is stored). `201 {user, token, expires_at}` (30-day token) |
 | `POST /auth/login` `{email,password}` | `{user, token, expires_at}` |
 | `POST /auth/logout` | Revokes the current token (204) |
 | `GET /auth/me` | Current user |

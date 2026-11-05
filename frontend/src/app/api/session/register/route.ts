@@ -5,7 +5,8 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
   const response = await upstream('/auth/register', {
     method: 'POST',
-    body: JSON.stringify({ name: body.name, email: body.email, password: body.password, device_name: 'web' }),
+    // `adult`: the "I am 18 or older" checkbox (a form checkbox sends "on" when ticked).
+    body: JSON.stringify({ name: body.name, email: body.email, password: body.password, adult: body.adult === true || body.adult === 'on', device_name: 'web' }),
     request,
   });
   const json = await response.json().catch(() => null);

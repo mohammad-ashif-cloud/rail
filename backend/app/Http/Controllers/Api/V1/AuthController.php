@@ -22,7 +22,8 @@ class AuthController extends Controller
 
     public function register(RegisterRequest $request): JsonResponse
     {
-        $user = User::create($request->safe()->only(['name', 'email', 'password']));
+        $user = (new User($request->safe()->only(['name', 'email', 'password'])))->forceFill(['adult_confirmed_at' => now()]);
+        $user->save();
 
         return $this->tokenResponse($user, $request->validated('device_name'), 201);
     }
