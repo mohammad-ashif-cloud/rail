@@ -1528,3 +1528,71 @@ a.rv-card-link:hover {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- On-board (offline tracking) ---------- */
+.rv-offline-save {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rv-border);
+}
+.rv-onboard-layout {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 992px) {
+  .rv-onboard-layout { grid-template-columns: 280px minmax(0, 1fr); align-items: start; }
+}
+.rv-onboard-packs { display: flex; flex-direction: column; gap: 0.5rem; }
+.rv-onboard-packs li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid var(--rv-border);
+  border-radius: var(--rv-radius-sm);
+  background: var(--rv-surface);
+}
+.rv-onboard-packs li[aria-current='true'] { border-color: var(--rv-accent); background: var(--rv-accent-soft); }
+.rv-onboard-pack {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 0.6rem 0.75rem;
+}
+.rv-onboard-halts li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--rv-border);
+}
+.rv-onboard-halts li:last-child { border-bottom: 0; }
+.rv-onboard-halts li[data-state='passed'] { color: var(--rv-text-faint); }
+.rv-onboard-halts li[data-state='current'] { color: var(--rv-accent); font-weight: 600; }
+.rv-onboard-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--rv-border-strong);
+}
+.rv-onboard-halts li[data-state='passed'] .rv-onboard-dot { background: var(--rv-text-faint); border-color: var(--rv-text-faint); }
+.rv-onboard-halts li[data-state='current'] .rv-onboard-dot { background: var(--rv-accent); border-color: var(--rv-accent); }
+.rv-chip[data-online='false'] { color: var(--rv-estimated); }
+.rv-alarm-ringing {
+  padding: 0.85rem 1rem;
+  border-radius: var(--rv-radius-sm);
+  border: 1px solid var(--rv-estimated);
+  background: rgba(251, 191, 36, 0.12);
+  animation: rv-alarm-pulse 1s ease-in-out infinite alternate;
+}
+@keyframes rv-alarm-pulse {
+  from { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.35); }
+  to { box-shadow: 0 0 0 8px rgba(251, 191, 36, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rv-alarm-ringing { animation: none; }
+}

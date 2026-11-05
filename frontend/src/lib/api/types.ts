@@ -301,7 +301,7 @@ export interface Alert {
   id: number;
   train: { train_number: string; name: string };
   station: StationRef | null;
-  alert_type: 'delay_exceeds' | 'approaching_station';
+  alert_type: 'delay_exceeds' | 'approaching_station' | 'cancelled';
   threshold_minutes: number | null;
   is_active: boolean;
   last_triggered_at: string | null;

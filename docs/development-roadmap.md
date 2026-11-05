@@ -99,3 +99,45 @@ Still open:
 - Replace straight-line station connections with real track geometry when a licensed source exists.
 - Add Laravel Reverb for push updates once a live provider is active (polling is used until then).
 - Alert delivery channels (email / web push) beyond in-app notifications.
+
+### On-board offline tracking (planned 2026-11-05)
+
+Goal: a passenger can follow their own journey with no mobile data. The phone's GPS works offline; the route,
+timetable and last provider status are downloaded before the trip and everything is computed on the device.
+
+Data rules: the phone's GPS fix is the user's own position (`reported`, provider `device-gps`) and is labelled
+"Your phone's GPS", never "train live status". Anything derived from it (time to the next halt) is a labelled
+estimate, never `expected_arrival`. Without a fix, the timetable fallback is labelled `scheduled`.
+
+- [x] **Phase 1 — PWA + offline journey pack + on-device GPS tracking** (done 2026-11-05 except offline map tiles)
+  - Code: `src/lib/onboard/` (route maths, pack, IndexedDB), `components/onboard/`, `app/onboard`, `public/sw.js`.
+    The service worker is registered in production builds only (`NEXT_PUBLIC_ENABLE_SW=true` to try it in dev) and
+    caches only `/onboard` and static assets; railway data pages are never served from cache.
+  - Known limits: GPS only while the page is visible (screen wake lock helps); the On-board page has no map yet.
+  - [x] Web app manifest and icons (installable app)
+  - [x] Service worker: app shell, static assets, offline fallback page
+  - [x] "Save for offline" on the train page: stops, route line (track geometry when available), last status → IndexedDB
+  - [x] `/onboard` page that works offline: saved journeys, GPS tracking, snap to the route, previous/next halt,
+        km to next halt, speed, timetable fallback, screen wake lock
+  - [x] Permissions-Policy allows geolocation for our own origin
+  - [ ] Offline route map tiles (PMTiles extract along the route; ties in with self-hosting tiles)
+- [x] **Phase 2 — alerts** (done 2026-11-05 except platform change)
+  - [x] Destination alarm on /onboard, offline: rings N km before the stop by the phone's GPS; timetable backup
+        (N min before the scheduled arrival) only when there has been no GPS fix for 5 minutes. Sound, vibration and
+        a system notification; the ring state is saved in the journey pack. Code: `lib/onboard/alarm.ts`,
+        `components/onboard/DestinationAlarmCard.tsx`.
+  - [x] Web push for alerts (VAPID, `minishlink/web-push`): delay, approaching station and the new provider-reported
+        **cancellation** alert. Toggle and test button on My trains. Verified end to end with a real Chrome/FCM
+        subscription. See api.md "User features"; keys via `php artisan push:vapid-keys`.
+  - [ ] Platform change alert: needs a per-journey platform observed by a provider. The platform we have comes from
+        RailRadar's timetable (`/trains/{n}/schedule`), not a live observation, so a "change" can't be detected
+        honestly yet.
+  - Native Windows only: PHP's OpenSSL needs `OPENSSL_CONF=D:\php84\bin\extras\ssl\openssl.cnf` to create EC keys
+    (key generation and sending). The Docker backend is unaffected.
+- [ ] **Phase 3 — native Android wrapper (Capacitor)** with a foreground service for background GPS and alarms
+- [ ] **Phase 4 — crowdsourced positions (opt-in)**: consent, anonymisation, on-train validation, anti-spoofing
+- [ ] Open question: RailRadar terms for storing track geometry / status on the device (OSM geometry with ODbL
+      attribution as the fallback)
+
+Other ideas from the same review: share-my-journey link, Hindi/regional languages and an accessibility pass,
+punctuality history charts, fuzzy search with renamed stations, journey planner with connections.

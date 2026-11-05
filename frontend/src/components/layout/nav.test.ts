@@ -3,7 +3,7 @@ import { isActive, NAV_ITEMS } from './nav';
 
 describe('navigation', () => {
   it('has the product sections in order', () => {
-    expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Live Radar', 'Trains', 'Stations', 'Routes', 'Disruptions', 'PNR', 'About']);
+    expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Live Radar', 'Trains', 'Stations', 'Routes', 'Disruptions', 'PNR', 'On-board', 'About']);
   });
 
   it('matches active sections including nested pages', () => {

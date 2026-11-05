@@ -126,7 +126,8 @@ class JourneyRecorder
             return $live;
         });
 
-        if (! $adapter->isDemo() && in_array($type, [LocationType::Reported, LocationType::Estimated], true)) {
+        $cancelled = $status->runningStatus === RunningStatus::Cancelled;
+        if (! $adapter->isDemo() && ($cancelled || in_array($type, [LocationType::Reported, LocationType::Estimated], true))) {
             EvaluateTrainAlerts::dispatch($live->id)->afterCommit();
         }
 

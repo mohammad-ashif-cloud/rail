@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DisruptionController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Me\AlertController;
+use App\Http\Controllers\Api\V1\Me\PushSubscriptionController;
 use App\Http\Controllers\Api\V1\Me\SavedTrainController;
 use App\Http\Controllers\Api\V1\PnrController;
 use App\Http\Controllers\Api\V1\ProviderSearchController;
@@ -65,6 +66,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::get('{id}', 'show')->where('id', '[0-9A-Za-z]{4,6}');
     });
 
+    // Public VAPID key for browsers subscribing to alert notifications.
+    Route::get('push/config', [PushSubscriptionController::class, 'config']);
+
     Route::prefix('auth')->controller(AuthController::class)->group(function () {
         Route::post('register', 'register')->middleware('throttle:auth');
         Route::post('login', 'login')->middleware('throttle:auth');
@@ -82,5 +86,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::post('alerts', [AlertController::class, 'store']);
         Route::delete('alerts/{id}', [AlertController::class, 'destroy'])->whereNumber('id');
         Route::get('notifications', [AlertController::class, 'notifications']);
+        Route::get('push-subscriptions', [PushSubscriptionController::class, 'index']);
+        Route::post('push-subscriptions', [PushSubscriptionController::class, 'store']);
+        Route::post('push-subscriptions/remove', [PushSubscriptionController::class, 'remove']);
+        Route::post('push-subscriptions/test', [PushSubscriptionController::class, 'test']);
     });
 });

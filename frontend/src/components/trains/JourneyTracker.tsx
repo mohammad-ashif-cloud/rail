@@ -15,6 +15,7 @@ import { filterNearby, type RelativeFilter, type SourceFilter } from '@/lib/trai
 import { Banner } from '@/components/ui/Banner';
 import { DemoBadge, FreshnessBadge, LocationBadge } from '@/components/ui/Badges';
 import { DatePicker } from '@/components/ui/DatePicker';
+import { SaveOfflineButton } from '@/components/onboard/SaveOfflineButton';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { DisruptionNotice } from './DisruptionNotice';
 import { JourneyTimeline } from './JourneyTimeline';
@@ -223,6 +224,18 @@ export function JourneyTracker({
               <StatusBody live={live} />
             ) : null}
           </div>
+
+          {!loading && live?.phase !== 'past' && (
+            <SaveOfflineButton
+              trainNumber={trainNumber}
+              trainName={trainName ?? trainNumber}
+              journeyDate={date}
+              stops={stops}
+              track={track?.coordinates ?? null}
+              live={live}
+              timetableLabel={timetableLabel}
+            />
+          )}
         </section>
 
         <div className="rv-journey-side">

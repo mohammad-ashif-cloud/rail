@@ -125,7 +125,17 @@ The web frontend never exposes the token to JavaScript: `/api/session/*` route h
 | Endpoint | Description |
 |---|---|
 | `GET /me/saved-trains` · `POST {train_number,label?}` · `DELETE /me/saved-trains/{number}` | Saved trains |
-| `GET /me/alerts` · `POST {train_number, alert_type, threshold_minutes \| station_code}` · `DELETE /me/alerts/{id}` | Alerts (max 50 per user) |
+| `GET /me/alerts` · `POST {train_number, alert_type, threshold_minutes \| station_code}` · `DELETE /me/alerts/{id}` | Alerts (max 50 per user); `alert_type` is `delay_exceeds`, `approaching_station` or `cancelled` |
 | `GET /me/notifications` | Latest 50 notifications |
+| `GET /me/push-subscriptions` | `{enabled, subscriptions}` for the signed-in user |
+| `POST /me/push-subscriptions {endpoint, keys{p256dh,auth}, content_encoding?}` | Store this browser's push subscription (HTTPS endpoints only; max 10 per user; 503 when push is not configured) |
+| `POST /me/push-subscriptions/remove {endpoint}` | Remove one (POST because the session proxy forwards bodies on POST only) |
+| `POST /me/push-subscriptions/test` | Send a labelled test notification (no railway data) |
 
-Alerts fire only from `reported`/`estimated` provider observations, with a 3-hour cooldown per alert.
+Public: `GET /push/config` → `{enabled, public_key}` (the VAPID public key browsers subscribe with).
+
+Alerts fire only from `reported`/`estimated` provider observations or a provider-reported cancellation, never from
+timetable projections or demo data. Cooldown: 3 hours per alert, 24 hours for cancellations. Every alert is stored
+in-app; with push configured it is also sent to the user's subscribed browsers (`TrainAlertNotification::toWebPush`:
+title, the provider-based message, a `/trains/{n}` link and the observation time). Subscriptions the push service
+reports as gone (404/410) are deleted.

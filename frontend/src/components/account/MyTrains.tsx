@@ -13,6 +13,7 @@ import { ListSkeleton } from '@/components/ui/Skeleton';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { TrainCard } from '@/components/trains/TrainCard';
 import { AuthForm } from './AuthForm';
+import { PushToggle } from './PushToggle';
 
 export function MyTrains() {
   const [user, setUser] = useState<SessionUser | null | undefined>(undefined);
@@ -63,7 +64,9 @@ export function MyTrains() {
     const payload =
       data.alert_type === 'delay_exceeds'
         ? { train_number: data.train_number, alert_type: data.alert_type, threshold_minutes: Number(data.threshold_minutes) }
-        : { train_number: data.train_number, alert_type: data.alert_type, station_code: data.station_code };
+        : data.alert_type === 'approaching_station'
+          ? { train_number: data.train_number, alert_type: data.alert_type, station_code: data.station_code }
+          : { train_number: data.train_number, alert_type: data.alert_type };
     try {
       await sessionApi.post('/me/alerts', payload);
       form.reset();
@@ -153,9 +156,10 @@ export function MyTrains() {
               <select id="alert-type" name="alert_type" className="form-select" value={alertType} onChange={(e) => setAlertType(e.target.value)}>
                 <option value="delay_exceeds">Delay exceeds a threshold</option>
                 <option value="approaching_station">Train approaches a station</option>
+                <option value="cancelled">Train is reported cancelled</option>
               </select>
             </div>
-            {alertType === 'delay_exceeds' ? (
+            {alertType === 'cancelled' ? null : alertType === 'delay_exceeds' ? (
               <div className="mb-3">
                 <label htmlFor="alert-threshold" className="form-label small text-muted-rv">
                   Threshold (minutes)
@@ -182,7 +186,11 @@ export function MyTrains() {
                 <li key={a.id} className="d-flex justify-content-between align-items-center gap-2 small rv-divider pt-2">
                   <span>
                     <span className="rv-mono text-info">{a.train.train_number}</span>{' '}
-                    {a.alert_type === 'delay_exceeds' ? `delay ≥ ${a.threshold_minutes} min` : `approaching ${a.station?.code}`}
+                    {a.alert_type === 'delay_exceeds'
+                      ? `delay ≥ ${a.threshold_minutes} min`
+                      : a.alert_type === 'cancelled'
+                        ? 'reported cancelled'
+                        : `approaching ${a.station?.code}`}
                   </span>
                   <button
                     type="button"
@@ -199,6 +207,8 @@ export function MyTrains() {
               ))}
             </ul>
           )}
+
+          <PushToggle />
         </section>
       </div>
     </div>

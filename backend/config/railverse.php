@@ -90,6 +90,18 @@ return [
     'alerts' => [
         // Minimum gap between two notifications for the same alert.
         'cooldown_minutes' => 180,
+        // A cancellation is notified once per day at most (a journey can be re-recorded while it stays cancelled).
+        'cancellation_cooldown_minutes' => 1440,
+    ],
+
+    // Web push delivery of alert notifications (VAPID, RFC 8292). Off while either key is empty.
+    'push' => [
+        'vapid_public_key' => env('WEB_PUSH_VAPID_PUBLIC_KEY'),
+        'vapid_private_key' => env('WEB_PUSH_VAPID_PRIVATE_KEY'),
+        'subject' => env('WEB_PUSH_SUBJECT', 'mailto:admin@example.com'),
+        // How long a push service keeps an undelivered message (an alert is stale after an hour).
+        'ttl_seconds' => 3600,
+        'max_subscriptions_per_user' => 10,
     ],
 
     /*

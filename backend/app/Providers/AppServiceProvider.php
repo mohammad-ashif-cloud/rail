@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Domain\Alerts\Push\PushGateway;
+use App\Domain\Alerts\Push\WebPushGateway;
 use App\Domain\Providers\Adapters\DemoProvider;
 use App\Domain\Providers\Adapters\RailRadarProvider;
 use App\Domain\Providers\Services\ProviderManager;
@@ -24,6 +26,7 @@ class AppServiceProvider extends ServiceProvider
             $app->make(RailRadarProvider::class),
             $app->make(DemoProvider::class),
         ]));
+        $this->app->singleton(PushGateway::class, WebPushGateway::class);
     }
 
     /**
