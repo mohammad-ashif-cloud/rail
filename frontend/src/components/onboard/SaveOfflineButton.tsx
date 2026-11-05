@@ -21,6 +21,7 @@ export function SaveOfflineButton({
   track,
   live,
   timetableLabel,
+  timetableCurrent,
 }: {
   trainNumber: string;
   trainName: string;
@@ -29,6 +30,7 @@ export function SaveOfflineButton({
   track: LngLat[] | null;
   live: LiveStatus | null;
   timetableLabel?: string;
+  timetableCurrent?: boolean | null;
 }) {
   const id = packId(trainNumber, journeyDate);
   const [state, setState] = useState<{ id: string; value: State } | null>(null);
@@ -48,7 +50,7 @@ export function SaveOfflineButton({
 
   const save = async () => {
     setState({ id, value: { kind: 'saving' } });
-    const pack = buildPack({ trainNumber, trainName, journeyDate, stops, track, live, timetableLabel });
+    const pack = buildPack({ trainNumber, trainName, journeyDate, stops, track, live, timetableLabel, timetableCurrent });
     if (!pack) {
       setState({ id, value: { kind: 'error', message: 'This route has no station coordinates, so it cannot be tracked offline.' } });
       return;

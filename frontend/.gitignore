@@ -43,3 +43,6 @@ next-env.d.ts
 
 # copied from node_modules by scripts/copy-maplibre-worker.mjs
 /public/vendor/
+
+# Android app web bundle (built by npm run mobile:build*)
+/mobile/dist/

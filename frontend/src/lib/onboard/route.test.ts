@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TrainStop } from '@/lib/api/types';
 import { buildPack, packModel } from './pack';
-import { buildLine, locate, measuredSpeedKmh, minutesAtSpeed, placeStops, project, scheduledInstant, timetablePosition, type Fix } from './route';
+import { buildLine, locate, measuredSpeedKmh, minutesAtSpeed, passingPoint, placeStops, project, scheduledInstant, timetablePosition, type Fix } from './route';
 
 // Fake route due east along the equator-ish latitude 20°N: 0.1° of longitude ≈ 10.45 km there.
 const stop = (sequence: number, code: string, lng: number | null, arrival: string | null, departure: string | null, isHalt = true, day = 1): TrainStop => ({
@@ -119,5 +119,15 @@ describe('buildPack', () => {
     expect(packModel(withTrack).offRouteThresholdKm).toBe(1.5);
     const noCoords = STOPS.map((s) => ({ ...s, station: s.station && { ...s.station, latitude: null, longitude: null } }));
     expect(buildPack({ trainNumber: '90001', trainName: 'Test', journeyDate: DATE, stops: noCoords, track: null, live: null })).toBeNull();
+  });
+});
+
+describe('passingPoint', () => {
+  it('finds the nearest station passed without stopping, never a halt', () => {
+    const stops = placeStops(buildLine([[78, 20], [78.5, 20]]), STOPS, DATE);
+    // TBP (78.1, pass-through) is ~10.45 km along; TCC (78.2) is a halt.
+    expect(passingPoint(stops, 10.2)?.code).toBe('TBP');
+    expect(passingPoint(stops, 8)).toBeNull();
+    expect(passingPoint(stops, 20.9)).toBeNull();
   });
 });

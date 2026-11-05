@@ -8,6 +8,8 @@ import type { JourneyPack } from '@/lib/onboard/pack';
 import type { PlacedStop } from '@/lib/onboard/route';
 import { savePack } from '@/lib/onboard/store';
 import { Banner } from '@/components/ui/Banner';
+import { isNativeApp } from '@/lib/native/platform';
+import { requestAlarmPermission, showAlarmNotification } from '@/lib/native/notify';
 import { alarmSoundUnlocked, playAlarm, unlockAlarmSound } from './alarmSound';
 
 const KM_OPTIONS = [2, 5, 10, 20];
@@ -36,6 +38,7 @@ export function DestinationAlarmCard({
   onUpdate: (pack: JourneyPack) => void;
 }) {
   const alarm = pack.alarm ?? null;
+  const native = isNativeApp();
   const [soundReady, setSoundReady] = useState(false);
   const destination = useMemo(() => (alarm ? (halts.find((h) => h.sequence === alarm.sequence) ?? null) : null), [alarm, halts]);
   const store = (next: JourneyPack) => {
@@ -90,7 +93,7 @@ export function DestinationAlarmCard({
     const data = new FormData(e.currentTarget);
     unlockAlarmSound();
     setSoundReady(alarmSoundUnlocked());
-    if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission();
+    void requestAlarmPermission();
     const next: DestinationAlarm = {
       sequence: Number(data.get('sequence')),
       km: Number(data.get('km')),
@@ -200,24 +203,19 @@ export function DestinationAlarmCard({
           )}
         </>
       )}
-      <p className="small text-faint mt-2 mb-0">Keep this page open with the screen on: browsers stop pages in the background, so the alarm cannot ring then.</p>
+      <p className="small text-faint mt-2 mb-0">
+        {native
+          ? 'The alarm also works with the screen off while GPS tracking runs (Android shows a "following your journey" notification).'
+          : 'Keep this page open with the screen on: browsers stop pages in the background, so the alarm cannot ring then.'}
+      </p>
     </section>
   );
 }
 
-async function notify(stop: string, trigger: AlarmTrigger, packId: string) {
-  if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const title = `Approaching ${stop}`;
+function notify(stop: string, trigger: AlarmTrigger, packId: string) {
   const body =
     trigger.basis === 'gps'
       ? `About ${trigger.remainingKm.toFixed(1)} km to go, by your phone's GPS.`
       : `Due at ${time(trigger.dueAt)} by the timetable (no recent GPS fix).`;
-  const options: NotificationOptions = { body, tag: 'destination-alarm', icon: '/icons/icon-192.png', requireInteraction: true, data: { url: `/onboard#${encodeURIComponent(packId)}` } };
-  try {
-    const registration = await Promise.race([navigator.serviceWorker?.ready, new Promise<null>((r) => setTimeout(() => r(null), 2_000))]);
-    if (registration) await registration.showNotification(title, options);
-    else new Notification(title, options);
-  } catch {
-    // The in-page alarm still rings.
-  }
+  return showAlarmNotification(`Approaching ${stop}`, body, `/onboard#${encodeURIComponent(packId)}`);
 }

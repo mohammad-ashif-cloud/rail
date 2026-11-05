@@ -135,6 +135,14 @@ estimate, never `expected_arrival`. Without a fix, the timetable fallback is lab
   - Native Windows only: PHP's OpenSSL needs `OPENSSL_CONF=D:\php84\bin\extras\ssl\openssl.cnf` to create EC keys
     (key generation and sending). The Docker backend is unaffected.
 - [ ] **Phase 3 — native Android wrapper (Capacitor)** with a foreground service for background GPS and alarms
+  - [x] Capacitor 8 app in `frontend/mobile/` (bundled On-board screens, not `server.url`: see docs/android-app.md)
+  - [x] Background GPS via a foreground location service; alarm notifications on a high-importance channel
+  - [x] "Add a journey" in the app; native HTTP; debug-only cleartext to the development PC; icons
+  - [x] `.\rv.cmd android-apk` / `android-install` (portable JDK 21 at `D:\jdk21`)
+  - [x] Emulator test (2026-11-05): background GPS, screen-off alarm, offline cold start; see docs/android-app.md
+  - [x] On-board station list: optional "stations passed without stopping" toggle and "Passing X (no stop)"
+  - [ ] Real phone test (long journey, battery optimisation on Xiaomi/Samsung/Oppo/Vivo)
+  - [ ] Release: application id confirmation, keystore, Play listing and background-location declaration
 - [ ] **Phase 4 — crowdsourced positions (opt-in)**: consent, anonymisation, on-train validation, anti-spoofing
 - [ ] Open question: RailRadar terms for storing track geometry / status on the device (OSM geometry with ODbL
       attribution as the fallback)

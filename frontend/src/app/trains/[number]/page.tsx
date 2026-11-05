@@ -100,6 +100,7 @@ async function TrainDetail({ params }: { params: Params }) {
         trainNumber={train.train_number}
         trainName={train.name}
         timetableLabel={route.timetable?.label}
+        timetableSource={route.timetable?.source}
         stops={stops}
         aside={
           <>

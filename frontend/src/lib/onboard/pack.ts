@@ -14,6 +14,8 @@ export interface JourneyPack {
   journeyDate: string;
   savedAt: string;
   timetableLabel: string | null;
+  /** True for the provider's current timetable, false for the older open dataset (about 2016); absent on older packs. */
+  timetableCurrent?: boolean | null;
   stops: TrainStop[];
   line: {
     coordinates: LngLat[];
@@ -32,6 +34,7 @@ export function buildPack(input: {
   trainName: string;
   journeyDate: string;
   timetableLabel?: string | null;
+  timetableCurrent?: boolean | null;
   stops: TrainStop[];
   track: LngLat[] | null;
   live: LiveStatus | null;
@@ -52,6 +55,7 @@ export function buildPack(input: {
     journeyDate: input.journeyDate,
     savedAt,
     timetableLabel: input.timetableLabel ?? null,
+    timetableCurrent: input.timetableCurrent ?? null,
     stops: input.stops,
     line: { coordinates, source: useTrack ? 'track' : 'stations' },
     // Only a status for this exact journey date is kept.

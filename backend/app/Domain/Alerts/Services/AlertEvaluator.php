@@ -55,7 +55,8 @@ class AlertEvaluator
                     ? sprintf('%s %s is approaching %s.', $train->train_number, $train->name, $alert->station?->name)
                     : null,
                 AlertType::Cancelled => $cancelled
-                    ? sprintf('%s %s on %s is reported cancelled by %s.', $train->train_number, $train->name, $live->journey->journey_date->format('j M Y'), $live->provider->name)
+                    // "Reported" says what kind of information it is; the data source is not named to users.
+                    ? sprintf('%s %s on %s is reported cancelled.', $train->train_number, $train->name, $live->journey->journey_date->format('j M Y'))
                     : null,
             };
 

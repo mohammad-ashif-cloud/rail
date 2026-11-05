@@ -1,19 +1,20 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { CircleAlert, LocateFixed, LocateOff, RefreshCw, Trash2, Wifi, WifiOff } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { ChevronDown, ChevronRight, CircleAlert, LocateFixed, LocateOff, RefreshCw, Trash2, Wifi, WifiOff } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { describeError } from '@/lib/api/errors';
 import type { LiveStatus } from '@/lib/api/types';
 import { formatAge, formatDelay, formatLocalTime, RUNNING_STATUS_LABELS } from '@/lib/format';
 import { formatJourneyDate } from '@/lib/journey/dates';
 import { packModel, type JourneyPack } from '@/lib/onboard/pack';
-import { minutesAtSpeed, timetablePosition, type PlacedStop, type TimetablePosition } from '@/lib/onboard/route';
+import { minutesAtSpeed, passingPoint, timetablePosition, type Located, type PlacedStop, type TimetablePosition } from '@/lib/onboard/route';
 import { deletePack, listPacks, savePack } from '@/lib/onboard/store';
 import { Banner } from '@/components/ui/Banner';
 import { DemoBadge, LocationBadge } from '@/components/ui/Badges';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { isNativeApp } from '@/lib/native/platform';
 import { DestinationAlarmCard } from './DestinationAlarmCard';
 import { useOnboardTracking, type TrackingReading, type TrackingState } from './useOnboardTracking';
 
@@ -43,8 +44,12 @@ function useNow(intervalMs: number) {
 
 const time = (ms: number | null) => (ms === null ? '—' : formatLocalTime(new Date(ms).toISOString()));
 
-/** Saved journeys and on-device tracking. Works offline once the page and a journey have been saved. */
-export function OnboardApp() {
+/**
+ * Saved journeys and on-device tracking. Works offline once the page and a journey have been saved.
+ * `addJourney` (Android app) renders a form for downloading a journey here; the website saves journeys from the
+ * train page instead.
+ */
+export function OnboardApp({ addJourney }: { addJourney?: (onAdded: (pack: JourneyPack) => void) => ReactNode } = {}) {
   const [packs, setPacks] = useState<JourneyPack[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -68,6 +73,11 @@ export function OnboardApp() {
     await deletePack(id);
     setPacks((list) => list?.filter((p) => p.id !== id) ?? null);
   };
+  const added = useCallback((pack: JourneyPack) => {
+    setPacks((list) => [...(list ?? []).filter((p) => p.id !== pack.id), pack].sort((a, b) => a.journeyDate.localeCompare(b.journeyDate) || a.trainNumber.localeCompare(b.trainNumber)));
+    window.history.replaceState(null, '', `#${encodeURIComponent(pack.id)}`);
+    setSelectedId(pack.id);
+  }, []);
   const replace = useCallback((pack: JourneyPack) => setPacks((list) => list?.map((p) => (p.id === pack.id ? pack : p)) ?? null), []);
 
   const selected = packs?.find((p) => p.id === selectedId) ?? packs?.[0] ?? null;
@@ -80,6 +90,8 @@ export function OnboardApp() {
         </span>
       </div>
 
+      {addJourney?.(added)}
+
       {error ? (
         <Banner tone="warn">{error}</Banner>
       ) : packs === null ? (
@@ -87,13 +99,22 @@ export function OnboardApp() {
       ) : packs.length === 0 ? (
         <section className="rv-card">
           <h2 className="h5">No saved journeys yet</h2>
-          <p className="text-muted-rv mb-2">
-            Before you board (while you still have data), open your train&apos;s page, pick the journey date and press <strong>Save for offline</strong>.
-            The route and timetable are stored on this device, and this page then follows your journey with your phone&apos;s GPS, without mobile data.
-          </p>
-          <Link href="/trains" className="btn btn-sm btn-rv">
-            Find your train
-          </Link>
+          {addJourney ? (
+            <p className="text-muted-rv mb-0">
+              Before you board (while you still have data), add your train and journey date above. The route and timetable are stored on this
+              phone, and the app then follows your journey with your phone&apos;s GPS, without mobile data.
+            </p>
+          ) : (
+            <>
+              <p className="text-muted-rv mb-2">
+                Before you board (while you still have data), open your train&apos;s page, pick the journey date and press <strong>Save for offline</strong>.
+                The route and timetable are stored on this device, and this page then follows your journey with your phone&apos;s GPS, without mobile data.
+              </p>
+              <Link href="/trains" className="btn btn-sm btn-rv">
+                Find your train
+              </Link>
+            </>
+          )}
         </section>
       ) : (
         <div className="rv-onboard-layout">
@@ -154,9 +175,9 @@ function OnboardJourney({ pack, online, onUpdate }: { pack: JourneyPack; online:
           )}
         </div>
 
-        <TrackingBody state={tracking.state} reading={tracking.reading} total={model.line.totalKm} now={now} />
+        <TrackingBody state={tracking.state} reading={tracking.reading} total={model.line.totalKm} stops={model.stops} now={now} />
 
-        {(tracking.state === 'on' || tracking.state === 'starting') && (
+        {(tracking.state === 'on' || tracking.state === 'starting') && !isNativeApp() && (
           <div className="form-check form-switch small mt-3 mb-0">
             <input
               className="form-check-input"
@@ -179,33 +200,127 @@ function OnboardJourney({ pack, online, onUpdate }: { pack: JourneyPack; online:
 
       <SavedStatusCard pack={pack} online={online} now={now} onUpdate={onUpdate} />
 
-      <section className="rv-card" aria-label="Halts">
-        <h2 className="h5 mb-2">Halts</h2>
-        <ol className="rv-onboard-halts list-unstyled mb-0">
-          {halts.map((s) => (
-            <li key={s.sequence} data-state={haltState(s, located?.alongKm ?? null, located?.atHalt ?? null, scheduled)}>
-              <span className="rv-onboard-dot" aria-hidden />
-              <span className="flex-grow-1 min-w-0 text-truncate">
-                {s.name} <span className="rv-mono text-faint small">{s.code}</span>
-              </span>
-              <span className="rv-mono small text-muted-rv">{time(s.arrival ?? s.departure)}</span>
-            </li>
-          ))}
-        </ol>
-        <p className="small text-faint mt-2 mb-0">
-          Scheduled times from the {pack.timetableLabel ?? 'saved timetable'} (IST).{' '}
-          {located ? 'Passed and next halts follow your GPS position.' : 'Without GPS, passed halts assume on-time running.'}
-        </p>
-      </section>
+      <HaltList stops={model.stops} located={located} scheduled={scheduled} timetableCurrent={pack.timetableCurrent ?? null} />
     </div>
   );
 }
 
-function TrackingBody({ state, reading, total, now }: { state: TrackingState; reading: TrackingReading | null; total: number; now: number }) {
+type HaltGroup = { halt: PlacedStop | null; passes: PlacedStop[] };
+
+/**
+ * Halts, each followed by a collapsed group of the stations the train passes without stopping before the next halt.
+ * Pass-through points are orientation only (passenger lists show halts), so they stay hidden until a halt is tapped.
+ */
+function HaltList({
+  stops,
+  located,
+  scheduled,
+  timetableCurrent,
+}: {
+  stops: PlacedStop[];
+  located: Located | null;
+  scheduled: TimetablePosition;
+  timetableCurrent: boolean | null;
+}) {
+  const groups = useMemo(() => {
+    const out: HaltGroup[] = [];
+    for (const s of stops) {
+      if (s.isHalt) out.push({ halt: s, passes: [] });
+      else {
+        if (out.length === 0) out.push({ halt: null, passes: [] });
+        out[out.length - 1].passes.push(s);
+      }
+    }
+    return out;
+  }, [stops]);
+  const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
+  const toggle = (i: number) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(i)) next.add(i);
+      return next;
+    });
+  const hasPasses = groups.some((g) => g.passes.length > 0);
+
+  return (
+    <section className="rv-card" aria-label="Halts">
+      <h2 className="h5 mb-2">Halts</h2>
+      <ol className="rv-onboard-halts list-unstyled mb-0">
+        {groups.map((g, i) => {
+          const expanded = open.has(i);
+          const count = g.passes.length;
+          const label = (
+            <>
+              <span className="rv-onboard-dot" aria-hidden />
+              <span className="flex-grow-1 min-w-0">
+                {g.halt ? (
+                  <span className="d-block text-truncate">
+                    {g.halt.name} <span className="rv-mono text-faint small">{g.halt.code}</span>
+                  </span>
+                ) : null}
+                {count > 0 && (
+                  <span className="d-flex align-items-center gap-1 small text-faint">
+                    {expanded ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
+                    {count} {count === 1 ? 'station' : 'stations'} without stop
+                  </span>
+                )}
+              </span>
+              {g.halt && <span className="rv-mono small text-muted-rv">{time(g.halt.arrival ?? g.halt.departure)}</span>}
+            </>
+          );
+          return (
+            <Fragment key={g.halt?.sequence ?? `lead-${i}`}>
+              <li data-state={g.halt ? haltState(g.halt, located, scheduled) : haltState(g.passes[0], located, scheduled)}>
+                {count > 0 ? (
+                  <button type="button" className="rv-onboard-halt-btn" aria-expanded={expanded} onClick={() => toggle(i)}>
+                    {label}
+                  </button>
+                ) : (
+                  label
+                )}
+              </li>
+              {expanded &&
+                g.passes.map((p) => (
+                  <li key={p.sequence} data-pass data-state={haltState(p, located, scheduled)}>
+                    <span className="rv-onboard-dot" aria-hidden />
+                    <span className="flex-grow-1 min-w-0 text-truncate">
+                      {p.name} <span className="rv-mono text-faint small">{p.code}</span>
+                      <span className="d-block small text-faint">passes, no stop</span>
+                    </span>
+                    <span className="rv-mono small text-muted-rv">{time(p.arrival ?? p.departure)}</span>
+                  </li>
+                ))}
+            </Fragment>
+          );
+        })}
+      </ol>
+      <p className="small text-faint mt-2 mb-0">
+        {timetableCurrent === false ? 'Scheduled times (IST) from an older timetable (about 2016); they may have changed.' : 'Scheduled times (IST).'}{' '}
+        {hasPasses && 'Tap a halt to see the stations passed before the next one (scheduled passing times). '}
+        {located ? 'Passed and next stations follow your GPS position.' : 'Without GPS, passed stations assume on-time running.'}
+      </p>
+    </section>
+  );
+}
+
+function TrackingBody({
+  state,
+  reading,
+  total,
+  stops,
+  now,
+}: {
+  state: TrackingState;
+  reading: TrackingReading | null;
+  total: number;
+  stops: PlacedStop[];
+  now: number;
+}) {
   if (state === 'off') {
     return (
       <p className="small text-muted-rv mb-0">
         GPS works without mobile data. Your position stays on this device; it is not sent anywhere.
+        {isNativeApp() && ' Tracking continues with the screen off; Android shows a notification while it runs.'}
       </p>
     );
   }
@@ -245,6 +360,7 @@ function TrackingBody({ state, reading, total, now }: { state: TrackingState; re
   }
 
   const minutes = minutesAtSpeed(located.kmToNext, speedKmh);
+  const passing = located.atHalt ? null : passingPoint(stops, located.alongKm);
   const percent = total > 0 ? Math.min(100, (located.alongKm / total) * 100) : null;
   return (
     <>
@@ -255,6 +371,11 @@ function TrackingBody({ state, reading, total, now }: { state: TrackingState; re
           {!located.atHalt && located.nextHalt && (
             <div className="small text-muted-rv">
               {located.kmToNext !== null && `${located.kmToNext.toFixed(1)} km away · `}scheduled {time(located.nextHalt.arrival ?? located.nextHalt.departure)}
+            </div>
+          )}
+          {passing && (
+            <div className="small text-faint">
+              Passing {passing.name} <span className="rv-mono">{passing.code}</span> (no stop)
             </div>
           )}
         </div>
@@ -365,11 +486,11 @@ function SavedStatusCard({ pack, online, now, onUpdate }: { pack: JourneyPack; o
                 <dd className="d-inline">{live.last_station.name}</dd>
               </div>
             )}
+            {/* The kind of data (reported / estimated / timetable) is shown, not who supplied it. */}
             <div>
-              <dt className="d-inline fw-normal text-faint">Source: </dt>
+              <dt className="d-inline fw-normal text-faint">{live.provider ? 'Reported: ' : 'Based on: '}</dt>
               <dd className="d-inline">
-                {live.provider ? live.provider.name : 'Timetable'}
-                {live.last_reported_at && `, reported ${formatLocalTime(live.last_reported_at, true)} IST`}
+                {live.provider ? (live.last_reported_at ? `${formatLocalTime(live.last_reported_at, true)} IST` : 'time not given') : 'the timetable (no running data)'}
               </dd>
             </div>
           </dl>
@@ -382,10 +503,12 @@ function SavedStatusCard({ pack, online, now, onUpdate }: { pack: JourneyPack; o
   );
 }
 
-function haltState(s: PlacedStop, alongKm: number | null, atHalt: PlacedStop | null, scheduled: TimetablePosition): 'passed' | 'current' | 'upcoming' {
-  if (alongKm !== null) {
-    if (atHalt?.sequence === s.sequence) return 'current';
-    return s.alongKm !== null && s.alongKm < alongKm ? 'passed' : 'upcoming';
+function haltState(s: PlacedStop, located: Located | null, scheduled: TimetablePosition): 'passed' | 'current' | 'upcoming' {
+  if (located) {
+    if (located.atHalt?.sequence === s.sequence) return 'current';
+    // A station without coordinates is ordered by sequence against the last halt behind the position.
+    if (s.alongKm === null) return located.previousHalt && s.sequence <= located.previousHalt.sequence ? 'passed' : 'upcoming';
+    return s.alongKm < located.alongKm ? 'passed' : 'upcoming';
   }
   if (scheduled.state === 'finished') return 'passed';
   if (scheduled.state === 'not_started') return 'upcoming';

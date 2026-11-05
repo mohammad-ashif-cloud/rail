@@ -6,7 +6,7 @@ import axios from 'axios';
 import { CircleAlert, RefreshCw } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { describeError } from '@/lib/api/errors';
-import type { Disruption, LiveStatus, NearbyTrainsResponse, TrackGeometry, TrainSchedule, TrainStop } from '@/lib/api/types';
+import type { Disruption, LiveStatus, TimetableSource, NearbyTrainsResponse, TrackGeometry, TrainSchedule, TrainStop } from '@/lib/api/types';
 import { providerData, useProvider } from '@/lib/api/useProvider';
 import { formatDelay, formatLocalTime, RUNNING_STATUS_LABELS, todayInIndia } from '@/lib/format';
 import { formatJourneyDate, parts, relativeDay } from '@/lib/journey/dates';
@@ -43,6 +43,7 @@ export function JourneyTracker({
   stops,
   aside,
   timetableLabel,
+  timetableSource,
 }: {
   trainNumber: string;
   trainName?: string;
@@ -50,6 +51,8 @@ export function JourneyTracker({
   aside?: ReactNode;
   /** Source label of the stops' timetable (from the route response). */
   timetableLabel?: string;
+  /** Which timetable the stops come from (saved with an offline journey). */
+  timetableSource?: TimetableSource;
 }) {
   const today = useMemo(() => todayInIndia(), []);
   const [date, setDate] = useState(today);
@@ -234,6 +237,7 @@ export function JourneyTracker({
               track={track?.coordinates ?? null}
               live={live}
               timetableLabel={timetableLabel}
+              timetableCurrent={timetableSource ? timetableSource === 'railradar' : null}
             />
           )}
         </section>

@@ -155,7 +155,9 @@ class PushNotificationsTest extends TestCase
         $live = $this->record($train, ['runningStatus' => RunningStatus::Cancelled, 'locationType' => LocationType::Unknown, 'delayMinutes' => 60]);
 
         $this->assertSame(1, $user->notifications()->count(), 'only the cancellation alert, not the delay alert');
-        $this->assertStringContainsString('reported cancelled by', $user->notifications()->first()->data['message']);
+        $message = $user->notifications()->first()->data['message'];
+        $this->assertStringContainsString('reported cancelled', $message);
+        $this->assertStringNotContainsString('RailRadar', $message, 'the data source is not named to users');
         $this->assertCount(1, $this->push->sent);
 
         $this->travel(6)->hours();

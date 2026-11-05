@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PackModel } from '@/lib/onboard/pack';
 import { locate, measuredSpeedKmh, type Fix, type Located } from '@/lib/onboard/route';
+import { watchLocation, type LocationError } from '@/lib/native/location';
 
 export type TrackingState = 'off' | 'starting' | 'on' | 'denied' | 'unavailable' | 'error';
 
@@ -19,67 +20,67 @@ const HISTORY = 30;
 /**
  * Follows the phone's GPS (no network needed) and places each fix on the saved route.
  * Browsers only deliver fixes while the page is visible; the screen wake lock keeps it that way while tracking.
+ * The Android app keeps receiving fixes in the background (see lib/native/location.ts).
  */
 export function useOnboardTracking(model: PackModel) {
   const [state, setState] = useState<TrackingState>('off');
   const [reading, setReading] = useState<TrackingReading | null>(null);
   const [wakeLock, setWakeLock] = useState(true);
-  const watchRef = useRef<number | null>(null);
+  // Cleanup of the running watch; `'pending'` while the native watcher is still starting.
+  const watchRef = useRef<(() => void) | 'pending' | null>(null);
   const historyRef = useRef<{ alongKm: number; timestamp: number; speed: number | null }[]>([]);
 
-  const stop = useCallback(() => {
-    if (watchRef.current !== null) navigator.geolocation.clearWatch(watchRef.current);
+  const clear = useCallback(() => {
+    if (typeof watchRef.current === 'function') watchRef.current();
     watchRef.current = null;
-    setState('off');
   }, []);
 
+  const stop = useCallback(() => {
+    clear();
+    setState('off');
+  }, [clear]);
+
   const start = useCallback(() => {
-    if (!('geolocation' in navigator)) {
-      setState('unavailable');
-      return;
-    }
     if (watchRef.current !== null) return;
     setState('starting');
-    watchRef.current = navigator.geolocation.watchPosition(
-      (position) => {
-        const fix: Fix = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-          accuracy: position.coords.accuracy,
-          speed: position.coords.speed,
-          timestamp: position.timestamp,
-        };
-        const history = historyRef.current;
-        const last = history[history.length - 1];
-        const located = fix.accuracy <= MAX_USABLE_ACCURACY_M ? locate(model.line, model.stops, fix, model.offRouteThresholdKm, last) : null;
-        if (located?.onRoute) {
-          history.push({ alongKm: located.alongKm, timestamp: fix.timestamp, speed: fix.speed });
-          if (history.length > HISTORY) history.shift();
-        }
-        setState('on');
-        setReading({ fix, located, speedKmh: located?.onRoute ? measuredSpeedKmh(history) : null });
+    watchRef.current = 'pending';
+    const onFix = (fix: Fix) => {
+      const history = historyRef.current;
+      const last = history[history.length - 1];
+      const located = fix.accuracy <= MAX_USABLE_ACCURACY_M ? locate(model.line, model.stops, fix, model.offRouteThresholdKm, last) : null;
+      if (located?.onRoute) {
+        history.push({ alongKm: located.alongKm, timestamp: fix.timestamp, speed: fix.speed });
+        if (history.length > HISTORY) history.shift();
+      }
+      setState('on');
+      setReading({ fix, located, speedKmh: located?.onRoute ? measuredSpeedKmh(history) : null });
+    };
+    const onError = (error: LocationError) => {
+      if (error === 'denied' || error === 'unavailable') {
+        clear();
+        setState(error);
+      } else {
+        setState('error');
+      }
+    };
+    watchLocation(onFix, onError).then(
+      (cleanup) => {
+        // Stopped (or unmounted) while the watcher was starting.
+        if (watchRef.current === 'pending') watchRef.current = cleanup;
+        else cleanup();
       },
-      (error) => {
-        if (error.code === error.PERMISSION_DENIED) {
-          stop();
-          setState('denied');
-        } else if (error.code === error.POSITION_UNAVAILABLE) {
-          setState('error');
-        }
-        // TIMEOUT: keep watching; the next fix may still arrive (tunnels, cuttings).
+      () => {
+        watchRef.current = null;
+        setState('error');
       },
-      { enableHighAccuracy: true, maximumAge: 5_000, timeout: 60_000 },
     );
-  }, [model, stop]);
+  }, [model, clear]);
 
   // A different journey starts from scratch.
   useEffect(() => {
     historyRef.current = [];
-    return () => {
-      if (watchRef.current !== null) navigator.geolocation.clearWatch(watchRef.current);
-      watchRef.current = null;
-    };
-  }, [model]);
+    return clear;
+  }, [model, clear]);
 
   // Screen wake lock while tracking; browsers release it when the page is hidden, so it is re-acquired on return.
   useEffect(() => {

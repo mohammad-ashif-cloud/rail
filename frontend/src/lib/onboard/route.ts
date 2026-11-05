@@ -183,6 +183,20 @@ export function locate(
   };
 }
 
+/**
+ * A station the train passes without stopping, within `withinKm` of the position (for "Passing X" on board).
+ * Pass-through points are only shown as orientation, never as stops.
+ */
+export function passingPoint(stops: PlacedStop[], alongKm: number, withinKm = 1): PlacedStop | null {
+  let best: PlacedStop | null = null;
+  for (const s of stops) {
+    if (s.isHalt || s.alongKm === null) continue;
+    const d = Math.abs(s.alongKm - alongKm);
+    if (d <= withinKm && (!best || d < Math.abs(best.alongKm! - alongKm))) best = s;
+  }
+  return best;
+}
+
 function segmentAt(line: RouteLine, km: number): number {
   const n = line.points.length - 1;
   for (let i = 0; i < n; i++) if (line.cumKm[i + 1] >= km) return i;
