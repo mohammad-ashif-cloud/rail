@@ -74,6 +74,27 @@ export function AuthForm({ onAuthenticated }: { onAuthenticated: (user: SessionU
           minLength: mode === 'register' ? 10 : undefined,
         })}
         {mode === 'register' && <p className="small text-faint">At least 10 characters, including letters and numbers.</p>}
+        {mode === 'register' && (
+          <div className="form-check mb-3">
+            <input
+              id="auth-adult"
+              name="adult"
+              type="checkbox"
+              className={`form-check-input ${fieldErrors.adult ? 'is-invalid' : ''}`}
+              aria-describedby={fieldErrors.adult ? 'auth-adult-error' : undefined}
+              required
+            />
+            <label htmlFor="auth-adult" className="form-check-label small">
+              I am 18 or older
+            </label>
+            {fieldErrors.adult && (
+              <div id="auth-adult-error" className="invalid-feedback">
+                {fieldErrors.adult[0]}
+              </div>
+            )}
+            <div className="small text-faint">Accounts are for adults. You can use RailVerse without an account at any age.</div>
+          </div>
+        )}
         {error && (
           <div className="alert alert-danger py-2 small" role="alert">
             {error}

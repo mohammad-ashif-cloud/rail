@@ -20,11 +20,13 @@ class AuthAndUserFeaturesTest extends TestCase
             ->assertStatus(422)
             ->assertJsonStructure(['error' => ['details' => ['password']]]);
 
-        $token = $this->postJson('/api/v1/auth/register', ['name' => 'Test User', 'email' => 'test@example.test', 'password' => 'correct-horse-42'])
+        $token = $this->postJson('/api/v1/auth/register', ['name' => 'Test User', 'email' => 'test@example.test', 'password' => 'correct-horse-42', 'adult' => true])
             ->assertCreated()
             ->assertJsonPath('data.user.email', 'test@example.test')
             ->assertJsonMissingPath('data.user.password')
             ->json('data.token');
+        // The adult confirmation is recorded with its time, as evidence of what was confirmed.
+        $this->assertNotNull(User::query()->where('email', 'test@example.test')->sole()->adult_confirmed_at);
 
         $this->withToken($token)->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.name', 'Test User');
 
@@ -39,10 +41,21 @@ class AuthAndUserFeaturesTest extends TestCase
         $this->withToken($token)->getJson('/api/v1/auth/me')->assertUnauthorized()->assertJsonPath('error.code', 'unauthenticated');
     }
 
+    public function test_registration_requires_confirming_18_or_older(): void
+    {
+        $user = ['name' => 'Test User', 'email' => 'test@example.test', 'password' => 'correct-horse-42'];
+        foreach ([[], ['adult' => false], ['adult' => 'no']] as $answer) {
+            $this->postJson('/api/v1/auth/register', [...$user, ...$answer])
+                ->assertStatus(422)
+                ->assertJsonPath('error.details.adult.0', 'You must be 18 or older to create an account.');
+        }
+        $this->assertSame(0, User::query()->count());
+    }
+
     public function test_deleting_the_account_erases_everything_linked_to_it(): void
     {
         $this->makeLine('90001');
-        $token = $this->postJson('/api/v1/auth/register', ['name' => 'Test User', 'email' => 'test@example.test', 'password' => 'correct-horse-42'])
+        $token = $this->postJson('/api/v1/auth/register', ['name' => 'Test User', 'email' => 'test@example.test', 'password' => 'correct-horse-42', 'adult' => true])
             ->json('data.token');
         $other = User::factory()->create();
         $this->withToken($token)->postJson('/api/v1/me/saved-trains', ['train_number' => '90001'])->assertCreated();
@@ -62,7 +75,7 @@ class AuthAndUserFeaturesTest extends TestCase
             ->assertJsonStructure(['error' => ['details' => ['password']]]);
         $this->assertModelExists($user);
 
-        $this->withToken($token)->postJson('/api/v1/auth/delete-account', ['password' => 'correct-horse-42'])->assertNoContent();
+        $this->withToken($token)->postJson('/api/v1/auth/delete-account', ['password' => 'correct-horse-42', 'adult' => true])->assertNoContent();
 
         $this->assertModelMissing($user);
         foreach (['saved_trains', 'alerts', 'push_subscriptions', 'personal_access_tokens', 'password_reset_tokens'] as $table) {

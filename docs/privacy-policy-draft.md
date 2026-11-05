@@ -138,8 +138,9 @@ hour anyway.
 
 ### 6. Children
 
-RailVerse accounts are for people aged 18 or over. [Confirm, see reviewer note F.] You can use RailVerse without an
-account at any age.
+RailVerse accounts are for people aged 18 or over: when you create an account you confirm that you are, and we record
+when you did. We do not knowingly keep accounts of children; if you believe a child has created one, contact us and we
+will delete it. You can use RailVerse without an account at any age.
 
 ### 7. Security
 
@@ -176,9 +177,11 @@ Gaps in the product that the policy depends on (fix these, or change the wording
   naming processors in the notice.
 - **E. Map tiles** currently come from OpenFreeMap (`tiles.openfreemap.org`), a third party that sees visitors' IPs.
   Self-hosting tiles is already planned before production; update section 3 accordingly.
-- **F. Children.** DPDP requires verifiable parental consent before processing a child's (under 18) personal data.
-  Registration currently asks no age. Options: an "I am 18 or over" confirmation at registration, or no
-  age-related wording if the reviewer considers it unnecessary for this service.
+- **F. Children: self-declaration added, please check it is enough.** Registration now requires ticking "I am 18 or
+  older"; the API refuses registration without it and stores the time of the confirmation (`users.adult_confirmed_at`).
+  DPDP requires *verifiable* parental consent for children; whether a self-declaration is a sufficient measure for an
+  adults-only account on a low-risk service like this (no profiling, no ads) is the reviewer's call. Opt-in position
+  sharing has no account and no age check; it sends no name or account.
 - **G. Consent and notice in the app.** The DPDP Act requires a notice when consent is requested. The sharing switch
   already lists what is sent and kept (`ShareCard.tsx`) and the About page has a "Sharing your position" section;
   they should link to this policy once published. The Play Store also needs a privacy policy URL and a Data safety
