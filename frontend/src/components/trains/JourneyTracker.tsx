@@ -190,7 +190,7 @@ export function JourneyTracker({
                 today={today}
                 label="Journey start date"
                 dayHint={dayHint}
-                hintSource={dayHint ? 'RailRadar current timetable' : undefined}
+                hintSource={dayHint ? 'current timetable' : undefined}
               />
               <button
                 type="button"
@@ -266,7 +266,7 @@ export function JourneyTracker({
             )}
             <ul className="rv-map-legend small text-muted-rv mt-2 mb-1">
               {track ? (
-                <li data-line="route-track">This train&apos;s route along the railway track (geometry from RailRadar)</li>
+                <li data-line="route-track">This train&apos;s route along the railway track</li>
               ) : (
                 <li data-line="approx">Approximate route between scheduled stations — not surveyed track geometry</li>
               )}
@@ -409,7 +409,7 @@ function StatusBody({ live }: { live: LiveStatus }) {
       <dl className="small mb-0 text-muted-rv">
         <div>
           <dt className="d-inline fw-normal text-faint">Source: </dt>
-          <dd className="d-inline">{live.provider ? live.provider.name : 'Timetable (no provider data for this date)'}</dd>
+          <dd className="d-inline">{live.provider ? (live.provider.is_demo ? 'Demo data (development only)' : 'Live running data') : 'Timetable (no running data for this date)'}</dd>
         </div>
         <div>
           <dt className="d-inline fw-normal text-faint">Last reported: </dt>

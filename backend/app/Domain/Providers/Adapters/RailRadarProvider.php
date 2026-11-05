@@ -69,7 +69,7 @@ class RailRadarProvider implements RailwayDataProvider
 
     public function sourceNote(): ?string
     {
-        return 'Live data from RailRadar, which combines crowdsourced and official running information. It may lag or contain errors.';
+        return 'Live running data that combines crowdsourced and official running information. It may lag or contain errors.';
     }
 
     public function liveStatus(string $trainNumber, CarbonImmutable $journeyDate): ?ProviderLiveStatus

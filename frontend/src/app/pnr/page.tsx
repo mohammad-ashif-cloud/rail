@@ -16,7 +16,7 @@ export default function PnrPage() {
       <PageHeader
         eyebrow="PNR"
         title="PNR status"
-        description="Booking and current status for each passenger, from Indian Railways via RailRadar."
+        description="Booking and current status for each passenger, from Indian Railways."
       />
       <PnrLookup />
     </div>

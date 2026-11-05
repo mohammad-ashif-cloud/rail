@@ -213,7 +213,7 @@ function NearbyItem({ train: t }: { train: NearbyTrain }) {
         {p && <LocationBadge type={p.source} />}
         {p?.is_demo && <DemoBadge />}
         <span className="small text-faint">
-          {p?.updated_at ? `Updated ${formatLocalTime(p.updated_at, true)} IST${p.provider ? ` · ${p.provider}` : ''}` : p ? 'Timetable projection, not live' : (t.unknown_reason && UNKNOWN_REASONS[t.unknown_reason]) ?? ''}
+          {p?.updated_at ? `Updated ${formatLocalTime(p.updated_at, true)} IST` : p ? 'Timetable projection, not live' : (t.unknown_reason && UNKNOWN_REASONS[t.unknown_reason]) ?? ''}
         </span>
       </div>
       {distance && <div className="small mt-1">{distance}</div>}

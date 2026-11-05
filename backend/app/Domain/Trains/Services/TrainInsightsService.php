@@ -27,7 +27,7 @@ class TrainInsightsService
         return ProviderPayload::wrap(
             $this->client->trainDetails($number),
             fn ($d) => $this->mapSchedule($d),
-            'Current timetable from RailRadar. Platforms can change on the day.',
+            'Current timetable. Platforms can change on the day.',
         );
     }
 
@@ -65,7 +65,7 @@ class TrainInsightsService
         return ProviderPayload::wrap(
             $this->client->routeGeometry($number, 'geojson', false, fn ($d) => $this->trimGeometry($d)),
             fn ($d) => $d,
-            'Railway track geometry from RailRadar.',
+            'Railway track geometry.',
         );
     }
 
@@ -79,7 +79,7 @@ class TrainInsightsService
         return ProviderPayload::wrap(
             $this->client->delayReport($number),
             fn ($d) => $this->mapDelay($d),
-            'Average delays over recent runs (NTES 7-day rolling statistics, via RailRadar). Past performance, not a prediction.',
+            'Average delays over recent runs (NTES 7-day rolling statistics). Past performance, not a prediction.',
         );
     }
 
@@ -97,7 +97,7 @@ class TrainInsightsService
         return ProviderPayload::wrap(
             $result,
             fn ($d) => $this->mapCoaches($d),
-            'Coach position from RailRadar. The formation can change on the day; check the platform display.',
+            'Coach position. The formation can change on the day; check the platform display.',
         );
     }
 
@@ -110,7 +110,7 @@ class TrainInsightsService
         return ProviderPayload::wrap(
             $this->client->seats($number, $query),
             fn ($d) => $this->mapSeats($d),
-            'Seat availability from Indian Railways PRS via RailRadar, cached up to 5 minutes. It changes quickly; confirm on IRCTC before booking.',
+            'Seat availability from Indian Railways PRS, cached up to 5 minutes. It changes quickly; confirm on IRCTC before booking.',
         );
     }
 
@@ -123,7 +123,7 @@ class TrainInsightsService
         return ProviderPayload::wrap(
             $this->client->fare($number, $query),
             fn ($d) => $this->mapFare($d),
-            'Fare calculated by RailRadar. Dynamic fares and charges can change; IRCTC shows the price you pay.',
+            'Calculated fare. Dynamic fares and charges can change; IRCTC shows the price you pay.',
         );
     }
 
@@ -136,7 +136,7 @@ class TrainInsightsService
         return ProviderPayload::wrap(
             $this->client->trainsBetween($from, $to, $options),
             fn ($d) => $this->mapBetween($d),
-            'Current timetable from RailRadar, with running days.',
+            'Current timetable, with running days.',
         );
     }
 

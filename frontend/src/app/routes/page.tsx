@@ -148,7 +148,7 @@ async function CurrentResults({ searchParams }: { searchParams: SearchParams }) 
         {payload.meta.notice} {trains.length} {trains.length === 1 ? 'train' : 'trains'}.
       </p>
       {trains.length === 0 ? (
-        <StateMessage title="No direct trains in the current timetable" description="RailRadar lists no train halting at both stations in this direction." />
+        <StateMessage title="No direct trains in the current timetable" description="No train in the current timetable halts at both stations in this direction." />
       ) : (
         <div className="table-responsive">
           <table className="table rv-table table-hover align-middle">

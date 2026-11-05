@@ -58,7 +58,7 @@ class StationController extends Controller
                 'live_available' => $liveOk,
                 'live' => $live['meta'] ?? null,
                 'notice' => $liveOk
-                    ? 'Live board from RailRadar; the scheduled list below is from the open dataset (about 2016) and its running days are not verified.'
+                    ? 'Live board above; the scheduled list below is from the open dataset (about 2016) and its running days are not verified.'
                     : 'Live arrivals and departures are unavailable right now. Showing scheduled timetable data from the open dataset. Running days are not verified.',
                 'source' => config('railverse.dataset.name'),
             ],

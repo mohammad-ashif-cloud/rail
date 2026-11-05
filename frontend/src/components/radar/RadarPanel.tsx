@@ -148,8 +148,8 @@ export function RadarPanel({ overview, network, trains, visible, refreshedAt, ro
                   </dd>
                 </>
               )}
-              <dt className="col-5 text-faint fw-normal">Source</dt>
-              <dd className="col-7 mb-0">{selected.provider_name ?? selected.provider_key ?? '—'}</dd>
+              <dt className="col-5 text-faint fw-normal">Data</dt>
+              <dd className="col-7 mb-0">{selected.is_demo ? 'Demo (development only)' : selected.provider_key ? 'Live running data' : 'Timetable'}</dd>
               <dt className="col-5 text-faint fw-normal">Last report</dt>
               <dd className="col-7 mb-0">
                 {selected.last_reported_at ? `${formatLocalTime(selected.last_reported_at)} IST` : 'Not reported'}

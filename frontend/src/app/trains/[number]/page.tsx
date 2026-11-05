@@ -107,7 +107,7 @@ async function TrainDetail({ params }: { params: Params }) {
             <Banner tone="info">
               {current ? (
                 <>
-                  Stops and times from RailRadar&apos;s current timetable. Platforms and timings can change on the day; check official Indian
+                  Stops and times from the current timetable. Platforms and timings can change on the day; check official Indian
                   Railways sources before travelling.
                 </>
               ) : (

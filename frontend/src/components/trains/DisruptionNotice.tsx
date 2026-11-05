@@ -27,7 +27,7 @@ export function DisruptionNotice({ disruptions, date }: { disruptions: Disruptio
               </div>
               {disruptionDetail(d) && <div className="small">{disruptionDetail(d)}</div>}
               <div className="small text-faint">
-                Reported by Indian Railways via RailRadar{d.updated_at ? ` · updated ${formatLocalTime(d.updated_at, true)} IST` : ''}
+                Reported by Indian Railways{d.updated_at ? ` · updated ${formatLocalTime(d.updated_at, true)} IST` : ''}
               </div>
             </div>
           </div>

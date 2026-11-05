@@ -42,11 +42,11 @@ function LiveBoard({ live, meta }: { live: LiveBoardData; meta: ProviderMeta }) 
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 className="h5 mb-0">Live board</h2>
         <span className="rv-badge" data-type="reported">
-          RailRadar · {live.window.from ?? '—'}–{live.window.to ?? '—'} IST
+          Live · {live.window.from ?? '—'}–{live.window.to ?? '—'} IST
         </span>
       </div>
       {live.trains.length === 0 ? (
-        <StateMessage title="No trains in this window" description="RailRadar lists no trains at this station in the current window." />
+        <StateMessage title="No trains in this window" description="No trains are listed at this station in the current window." />
       ) : (
         <div className="table-responsive">
           <table className="table rv-table table-hover align-middle">

@@ -245,7 +245,7 @@ export function TravelTools({ trainNumber, stops, schedule, today }: { trainNumb
         {query?.kind === 'fare' && <FareResult state={fare} query={query} />}
       </div>
       {schedule === null && (
-        <p className="small text-faint mb-0 mt-2">Classes shown are common ones; RailRadar did not list this train&apos;s classes.</p>
+        <p className="small text-faint mb-0 mt-2">Classes shown are common ones; this train&apos;s classes are not listed.</p>
       )}
     </section>
   );
@@ -284,7 +284,7 @@ function SeatResults({ state, query }: { state: ProviderState<SeatAvailability>;
           </ul>
         </>
       )}
-      <ProviderNote state={state} emptyText="RailRadar has no availability for this train, stations, class and date." />
+      <ProviderNote state={state} emptyText="No availability was found for this train, stations, class and date." />
     </>
   );
 }
@@ -322,7 +322,7 @@ function FareResult({ state, query }: { state: ProviderState<FareQuote>; query: 
           </div>
         </div>
       )}
-      <ProviderNote state={state} emptyText="RailRadar could not calculate a fare for this journey." />
+      <ProviderNote state={state} emptyText="The fare could not be calculated for this journey." />
     </>
   );
 }

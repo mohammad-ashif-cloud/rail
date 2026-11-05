@@ -119,7 +119,7 @@ export function JourneyTimeline({ rows, live, journeyDate, selected, scrollToSel
                       <span className="rv-mono">{stop.station?.code}</span>
                       {stop.is_halt ? (stop.halt_minutes ? ` · halt ${stop.halt_minutes} min` : '') : ' · passes without halt'}
                       {stop.station && platforms?.get(stop.station.code) && (
-                        <span title="Platform per RailRadar's current timetable; it can change on the day"> · PF {platforms.get(stop.station.code)}</span>
+                        <span title="Platform per the current timetable; it can change on the day"> · PF {platforms.get(stop.station.code)}</span>
                       )}
                       {row.index === 0 && ' · origin'}
                       {row.index === rows.length - 1 && ' · destination'}
@@ -149,7 +149,7 @@ export function JourneyTimeline({ rows, live, journeyDate, selected, scrollToSel
                         {journey.departure_delay_minutes !== null && <> ({formatDelay(journey.departure_delay_minutes)})</>}
                       </span>
                     )}
-                    <span className="text-faint">reported by {live?.provider?.name ?? 'the provider'}</span>
+                    <span className="text-faint">reported</span>
                   </div>
                 )}
 
@@ -161,7 +161,7 @@ export function JourneyTimeline({ rows, live, journeyDate, selected, scrollToSel
                     </div>
                     <div className="text-muted-rv">
                       {live.last_reported_at ? `${formatLocalTime(live.last_reported_at, true)} IST` : 'Time not reported'} ·{' '}
-                      {live.provider?.name ?? 'Provider'}
+                      Reported
                       {live.delay_minutes !== null && <> · {formatDelay(live.delay_minutes)}</>}
                     </div>
                   </div>

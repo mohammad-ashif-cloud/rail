@@ -96,7 +96,7 @@ export function PnrLookup() {
             </button>
           </div>
           <p id="pnr-privacy" className="small text-faint mt-2 mb-0">
-            RailVerse sends your PNR to RailRadar to look it up and does not store it, log it or keep it in this page&apos;s address.
+            RailVerse sends your PNR to a third-party railway data service to look it up and does not store it, log it or keep it in this page&apos;s address.
           </p>
         </form>
       </div>

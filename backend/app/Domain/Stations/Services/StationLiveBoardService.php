@@ -20,7 +20,7 @@ class StationLiveBoardService
         return ProviderPayload::wrap(
             $this->client->stationLiveBoard($code, $hours),
             fn ($d) => $this->map($d),
-            'Live station board from RailRadar (crowdsourced and official running information; it may lag). Expected times are as reported.',
+            'Live station board (crowdsourced and official running information; it may lag). Expected times are as reported.',
         );
     }
 

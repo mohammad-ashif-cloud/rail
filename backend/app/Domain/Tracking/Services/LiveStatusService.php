@@ -109,13 +109,13 @@ class LiveStatusService
         $status['running_days_verified'] = $runsOn !== null;
         $status['runs_on_date'] = $runsOn;
         $status['running_days'] = $runsOn !== null ? $this->insights->runningDays($train->train_number) : null;
-        $status['running_days_source'] = $runsOn !== null ? 'RailRadar current timetable' : null;
+        $status['running_days_source'] = $runsOn !== null ? 'current timetable' : null;
 
         if ($runsOn !== null) {
             $weekday = $journeyDate->setTimezone(RailwayClock::timezone())->format('l');
             $note = $runsOn
-                ? "RailRadar's current timetable lists this train as starting its journey on {$weekday}s."
-                : "RailRadar's current timetable does not list this train as starting its journey on {$weekday}s, so it is not expected to run on this date.";
+                ? "The current timetable lists this train as starting its journey on {$weekday}s."
+                : "The current timetable does not list this train as starting its journey on {$weekday}s, so it is not expected to run on this date.";
             $status['notes'] = array_values(array_filter($status['notes'], fn ($n) => $n !== self::RUNNING_DAYS_NOTE));
             $status['notes'][] = $note;
         }

@@ -140,7 +140,7 @@ class TrainController extends Controller
 
         return [
             'source' => $current ? CurrentTimetableService::PROVIDER : CurrentTimetableService::DATASET,
-            'label' => $current ? 'Current timetable from RailRadar' : 'Open dataset timetable (about 2016)',
+            'label' => $current ? 'Current timetable' : 'Open dataset timetable (about 2016)',
             'fetched_at' => $train->getAttribute('timetable_fetched_at'),
         ];
     }

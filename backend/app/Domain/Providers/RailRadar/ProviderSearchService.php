@@ -27,7 +27,7 @@ class ProviderSearchService
             $known = Train::query()->whereIn('train_number', array_column($rows, 'number'))->pluck('train_number')->all();
 
             return array_map(fn ($r) => [...$r, 'in_dataset' => in_array($r['number'], $known, true)], $rows);
-        }, 'Train list from RailRadar.');
+        }, 'Train list from the current timetable.');
     }
 
     /** @return array{data: mixed, meta: array<string, mixed>} */
@@ -42,6 +42,6 @@ class ProviderSearchService
             $known = Station::query()->whereIn('code', array_column($rows, 'code'))->pluck('code')->all();
 
             return array_map(fn ($r) => [...$r, 'in_dataset' => in_array($r['code'], $known, true)], $rows);
-        }, 'Station list from RailRadar.');
+        }, 'Station list from the current timetable.');
     }
 }

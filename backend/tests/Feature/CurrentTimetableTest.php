@@ -63,7 +63,7 @@ class CurrentTimetableTest extends TestCase
         $this->getJson('/api/v1/trains/90001/route')
             ->assertOk()
             ->assertJsonPath('data.timetable.source', 'railradar')
-            ->assertJsonPath('data.timetable.label', 'Current timetable from RailRadar')
+            ->assertJsonPath('data.timetable.label', 'Current timetable')
             ->assertJsonCount(4, 'data.stops')
             ->assertJsonPath('data.stops.0.departure_time', '10:30')
             ->assertJsonPath('data.stops.0.arrival_time', null)

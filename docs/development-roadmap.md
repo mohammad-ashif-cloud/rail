@@ -89,8 +89,10 @@ Done 2026-11-01:
 
 Still open:
 
-1. **Before going public:** read `railradar.in/terms` for public display and redistribution rights; confirm the
-   attribution wording. Only then set `RAILRADAR_ENABLED=true` in production.
+1. **Before going public:** read `railradar.in/terms` for public display and redistribution rights. Since
+   2026-11-05 the website and app do not name the provider to users (owner decision): pages show the kind of data
+   (reported / estimated / timetable / DEMO) and neutral notices. If the terms require attribution, it has to be
+   added back. Provider keys (`railradar`) remain in API payloads as internal identifiers. Only then set `RAILRADAR_ENABLED=true` in production.
 2. Update the readiness report and the About page (it still says the adapter is disabled) when enabling.
 3. Journeys that started yesterday (multi-day trains) are only fetched on demand, not by `tracking:sync`.
 4. Plan: move to **Growth** (₹2,999; 100,000/month) when usage regularly passes about 1,000 calls/day. Renewal is

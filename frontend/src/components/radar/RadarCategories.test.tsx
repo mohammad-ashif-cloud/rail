@@ -100,7 +100,7 @@ describe('selected train panel', () => {
     );
   }
 
-  it('shows category, source and only the times the provider reported', () => {
+  it('shows category, data kind and only the times the provider reported', () => {
     const selected = train('90005', {
       category: 'duronto',
       category_basis: 'dataset_type',
@@ -117,7 +117,9 @@ describe('selected train panel', () => {
     // No delay reported: no expected time, and speed stays "Not reported".
     expect(within(card).queryByText('Expected')).toBeNull();
     expect(within(card).getByText('Speed').nextElementSibling).toHaveTextContent('Not reported');
-    expect(within(card).getByText('Test Provider')).toBeInTheDocument();
+    expect(within(card).getByText('Live running data')).toBeInTheDocument();
+    // The kind of data is shown, never who supplied it.
+    expect(within(card).queryByText('Test Provider')).not.toBeInTheDocument();
     expect(within(card).getByText(/train type code/i)).toBeInTheDocument();
   });
 

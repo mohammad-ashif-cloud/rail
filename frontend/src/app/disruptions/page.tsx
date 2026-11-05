@@ -152,7 +152,7 @@ export default function DisruptionsPage({ searchParams }: { searchParams: Search
       <PageHeader
         eyebrow="Disruptions"
         title="Cancellations, diversions & reschedules"
-        description="Service changes Indian Railways has announced, via RailRadar. Always check official sources before travelling."
+        description="Service changes Indian Railways has announced. Always check official sources before travelling."
       >
         <Suspense fallback={<SearchFields />}>
           <SearchBox searchParams={searchParams} />

@@ -25,11 +25,10 @@ const SOURCES = [
     url: 'https://www.naturalearthdata.com/',
   },
   {
-    name: 'Live railway provider',
+    name: 'Live running data',
     use: 'Reported running status, delays and positions.',
-    license: 'Requires a commercial agreement',
-    note: 'An adapter for the RailRadar API is built but disabled until access and display rights are confirmed. Until then no live positions are shown.',
-    url: 'https://railradar.in/docs',
+    license: 'Third-party service',
+    note: 'Live running status, delays, platforms and passenger tools come from a third-party railway data service that combines crowdsourced and official information. It can lag or contain errors, so every position is labelled reported or estimated.',
   },
 ];
 
@@ -80,9 +79,13 @@ export default function AboutPage() {
             <ul className="list-unstyled d-flex flex-column gap-3 mb-0">
               {SOURCES.map((s) => (
                 <li key={s.name}>
-                  <a href={s.url} target="_blank" rel="noopener noreferrer" className="fw-semibold">
-                    {s.name}
-                  </a>
+                  {'url' in s && s.url ? (
+                    <a href={s.url} target="_blank" rel="noopener noreferrer" className="fw-semibold">
+                      {s.name}
+                    </a>
+                  ) : (
+                    <span className="fw-semibold">{s.name}</span>
+                  )}
                   <div className="small">{s.use}</div>
                   <div className="small text-faint">
                     {s.license}. {s.note}

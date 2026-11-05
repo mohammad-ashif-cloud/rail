@@ -15,7 +15,7 @@ class DisruptionService
 {
     public const TYPES = ['all', 'cancelled', 'rescheduled', 'diverted', 'partially_cancelled', 'partial_source', 'partial_destination'];
 
-    private const NOTICE = 'Cancellations, diversions and reschedules reported by Indian Railways, via RailRadar. Check official sources before travelling.';
+    private const NOTICE = 'Cancellations, diversions and reschedules reported by Indian Railways. Check official sources before travelling.';
 
     public function __construct(private readonly RailRadarClient $client) {}
 

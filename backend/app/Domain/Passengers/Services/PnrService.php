@@ -13,7 +13,7 @@ use App\Domain\Providers\RailRadar\Read;
  */
 class PnrService
 {
-    private const NOTICE = 'PNR status from Indian Railways via RailRadar. RailVerse does not store your PNR or booking details.';
+    private const NOTICE = 'PNR status from Indian Railways. RailVerse does not store your PNR or booking details.';
 
     public function __construct(private readonly RailRadarClient $client) {}
 
@@ -37,7 +37,7 @@ class PnrService
                     'train_number' => Read::train($t['lastYearRunningNumber'] ?? null),
                 ], Read::list($d['trends'] ?? null)),
             ] : null,
-            'A statistical estimate by RailRadar from past bookings. It is not a guarantee of confirmation.',
+            'A statistical estimate from past bookings. It is not a guarantee of confirmation.',
             verified: false,
         );
     }

@@ -28,9 +28,9 @@ final class ProviderPayload
                 'verified_mapping' => $verified,
                 'message' => match ($status) {
                     RailRadarResult::OK => null,
-                    RailRadarResult::NOT_FOUND => 'RailRadar has no data for this request.',
-                    RailRadarResult::DISABLED => 'The RailRadar data provider is not enabled.',
-                    default => 'RailRadar is temporarily unavailable. Please try again later.',
+                    RailRadarResult::NOT_FOUND => 'No data is available for this request.',
+                    RailRadarResult::DISABLED => 'Live railway data is not enabled.',
+                    default => 'Live railway data is temporarily unavailable. Please try again later.',
                 },
             ],
         ];
