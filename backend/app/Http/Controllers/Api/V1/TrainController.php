@@ -90,6 +90,7 @@ class TrainController extends Controller
             'speed_mps' => $request->validated('speed') !== null ? (float) $request->validated('speed') : null,
             'recorded_at' => CarbonImmutable::createFromTimestampMsUTC((int) $request->validated('recorded_at')),
             'simulated' => (bool) ($request->validated('simulated') ?? false),
+            'cells' => $request->cells(),
         ]);
 
         return response()->json(['data' => $result], 202)->header('Cache-Control', 'no-store');

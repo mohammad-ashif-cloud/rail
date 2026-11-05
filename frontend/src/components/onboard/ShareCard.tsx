@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Users } from 'lucide-react';
 import { describeError } from '@/lib/api/errors';
 import { formatLocalTime } from '@/lib/format';
+import { scanCells } from '@/lib/native/cells';
 import type { JourneyPack } from '@/lib/onboard/pack';
 import { newShareToken, sendSample, SHARE_INTERVAL_MS, SHARE_REASONS } from '@/lib/onboard/share';
 import { savePack } from '@/lib/onboard/store';
@@ -48,7 +49,8 @@ export function ShareCard({
     if (fix.timestamp - lastSentFix.current < SHARE_INTERVAL_MS) return;
     inFlight.current = true;
     lastSentFix.current = fix.timestamp;
-    sendSample(pack.trainNumber, pack.journeyDate, token, fix)
+    scanCells()
+      .then((cells) => sendSample(pack.trainNumber, pack.journeyDate, token, fix, cells))
       .then((r) => setLast({ at: Date.now(), ok: r.accepted, text: r.accepted ? 'Shared' : (SHARE_REASONS[r.reason ?? ''] ?? 'Not used.') }))
       .catch((e) => setLast({ at: Date.now(), ok: false, text: `Not sent: ${describeError(e)}` }))
       .finally(() => {
@@ -68,7 +70,7 @@ export function ShareCard({
         While GPS tracking is on and you have a connection, your phone sends its position about every 30 seconds so others can see where this train is.
       </p>
       <ul className="small text-faint ps-3 mb-2">
-        <li>Sent: GPS position, accuracy, speed and time, with the train number and date.</li>
+        <li>Sent: GPS position, accuracy, speed and time, with the train number and date. In the app, also the IDs of the mobile network towers your phone sees, so we learn where they cover the line.</li>
         <li>Not sent: your name, account, contacts or anything else on your phone. A random code identifies this journey only.</li>
         <li>Your points are deleted after an hour. Others see only the train&apos;s position, never your own track.</li>
       </ul>

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Crowd\Models\CellTower;
 use App\Domain\Crowd\Models\CrowdSample;
 use App\Domain\Crowd\Services\CrowdSampleService;
 use App\Domain\Providers\Data\ProviderLiveStatus;
@@ -86,6 +87,40 @@ class CrowdPositionsTest extends TestCase
             ->assertJsonPath('data.reason', 'implausible_speed');
         $this->share(['latitude' => 20.51, 'longitude' => 75.51, 'recorded_at' => CarbonImmutable::now()->getTimestampMs()])
             ->assertJsonPath('data.accepted', true);
+    }
+
+    public function test_cells_seen_with_an_accepted_point_are_aggregated_without_the_passenger(): void
+    {
+        $cell = ['radio' => 'lte', 'mcc' => 999, 'mnc' => 99, 'area' => 9001, 'cid' => 9123456];
+        $this->share(['cells' => [$cell, $cell, ['radio' => 'nr', 'mcc' => 999, 'mnc' => 99, 'area' => 9001, 'cid' => 68719476735]]])
+            ->assertJsonPath('data.accepted', true);
+        $this->travel(30)->seconds();
+        $this->share(['latitude' => 20.52, 'longitude' => 75.52, 'recorded_at' => CarbonImmutable::now()->getTimestampMs(), 'cells' => [$cell]])
+            ->assertJsonPath('data.accepted', true);
+
+        $this->assertSame(2, CellTower::query()->count());
+        $tower = CellTower::query()->where('radio', 'lte')->sole();
+        $this->assertSame(2, $tower->samples);
+        $this->assertEqualsWithDelta(20.51, $tower->centre()['latitude'], 0.000001);
+        $this->assertEqualsWithDelta(75.51, $tower->centre()['longitude'], 0.000001);
+        $this->assertSame([20.5, 20.52, 75.5, 75.52], [$tower->min_latitude, $tower->max_latitude, $tower->min_longitude, $tower->max_longitude]);
+        $this->assertSame('2026-10-31', $tower->last_seen_on->format('Y-m-d'));
+        // Totals only: nothing links a cell to a phone, a journey or a moment.
+        $columns = Schema::getColumnListing('cell_towers');
+        foreach (['contributor', 'journey_id', 'recorded_at', 'received_at', 'ip', 'user_id', 'device_id'] as $column) {
+            $this->assertNotContains($column, $columns);
+        }
+    }
+
+    public function test_cells_from_a_rejected_point_or_invalid_cells_are_not_recorded(): void
+    {
+        $cell = ['radio' => 'lte', 'mcc' => 999, 'mnc' => 99, 'area' => 9001, 'cid' => 9123456];
+        $this->share(['latitude' => 25.0, 'longitude' => 80.0, 'cells' => [$cell]])->assertJsonPath('data.reason', 'off_route');
+        $this->share(['cells' => [[...$cell, 'radio' => 'cdma']]])->assertStatus(422);
+        $this->share(['cells' => [[...$cell, 'cid' => -1]]])->assertStatus(422);
+        $this->share(['cells' => array_fill(0, 13, $cell)])->assertStatus(422);
+
+        $this->assertSame(0, CellTower::query()->count());
     }
 
     public function test_live_status_shows_the_passenger_position_labelled_as_such(): void

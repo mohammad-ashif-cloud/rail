@@ -7,6 +7,8 @@ import { LocationBadge } from '@/components/ui/Badges';
 const post = vi.fn();
 vi.mock('@/lib/api/client', () => ({ api: { post: (...args: unknown[]) => post(...args) } }));
 vi.mock('@/lib/onboard/store', () => ({ savePack: vi.fn(() => Promise.resolve()) }));
+const scanCells = vi.fn();
+vi.mock('@/lib/native/cells', () => ({ scanCells: () => scanCells() }));
 
 const { ShareCard } = await import('./ShareCard');
 
@@ -33,7 +35,10 @@ const reading = (timestamp: number, onRoute = true): TrackingReading => ({
 const enabled = { enabled: true, token: 'test-token-1234567890' };
 
 describe('ShareCard', () => {
-  beforeEach(() => post.mockReset());
+  beforeEach(() => {
+    post.mockReset();
+    scanCells.mockReset().mockResolvedValue([]);
+  });
 
   it('is off by default and sends nothing', () => {
     render(<ShareCard pack={pack(null)} reading={reading(1_000)} trackingOn online onUpdate={vi.fn()} />);
@@ -57,10 +62,20 @@ describe('ShareCard', () => {
     expect(post).toHaveBeenCalledTimes(1);
     expect(post.mock.calls[0][0]).toBe('/trains/90001/crowd-samples');
     expect(post.mock.calls[0][1]).toMatchObject({ date: '2026-11-05', token: enabled.token, latitude: 20.5, recorded_at: 100_000, simulated: false });
+    // The website sees no cells and sends no `cells` key.
+    expect(post.mock.calls[0][1]).not.toHaveProperty('cells');
 
     rerender(<ShareCard pack={pack(enabled)} reading={reading(110_000)} trackingOn online onUpdate={vi.fn()} />);
     rerender(<ShareCard pack={pack(enabled)} reading={reading(131_000)} trackingOn online onUpdate={vi.fn()} />);
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+  });
+
+  it('adds the mobile cells the phone sees, without the connected flag', async () => {
+    scanCells.mockResolvedValue([{ radio: 'lte', mcc: 999, mnc: 99, area: 9001, cid: 9123456, registered: true }]);
+    post.mockResolvedValue({ data: { data: { accepted: true, reason: null } } });
+    render(<ShareCard pack={pack(enabled)} reading={reading(1_000)} trackingOn online onUpdate={vi.fn()} />);
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(post.mock.calls[0][1].cells).toEqual([{ radio: 'lte', mcc: 999, mnc: 99, area: 9001, cid: 9123456 }]);
   });
 
   it('does not send off the route, offline or without tracking', () => {

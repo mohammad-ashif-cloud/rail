@@ -1,6 +1,7 @@
 'use client';
 
 import { api } from '@/lib/api/client';
+import type { Cell } from '@/lib/native/cells';
 import type { Fix } from './route';
 
 /** Passengers' opt-in position sharing (anonymous). Server side: docs/crowd-positions.md. */
@@ -16,7 +17,8 @@ export function newShareToken(): string {
   return crypto.randomUUID();
 }
 
-export async function sendSample(trainNumber: string, journeyDate: string, token: string, fix: Fix): Promise<ShareResult> {
+/** `cells`: mobile network cells seen at the same moment (Android app), so the server learns where they are heard. */
+export async function sendSample(trainNumber: string, journeyDate: string, token: string, fix: Fix, cells: Cell[] = []): Promise<ShareResult> {
   const r = await api.post<{ data: ShareResult }>(`/trains/${encodeURIComponent(trainNumber)}/crowd-samples`, {
     date: journeyDate,
     token,
@@ -26,6 +28,7 @@ export async function sendSample(trainNumber: string, journeyDate: string, token
     speed: fix.speed,
     recorded_at: fix.timestamp,
     simulated: fix.simulated ?? false,
+    ...(cells.length > 0 && { cells: cells.map(({ radio, mcc, mnc, area, cid }) => ({ radio, mcc, mnc, area, cid })) }),
   });
   return r.data.data;
 }

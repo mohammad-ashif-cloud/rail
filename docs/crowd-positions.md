@@ -11,6 +11,7 @@ single phone's position is shown, labelled; raw points are deleted after one hou
   phone. Turning it off forgets the token.
 - **Sent** (about every 30 s, only while GPS tracking runs and the phone is online; nothing is queued offline):
   train number, journey date, token, latitude, longitude, accuracy, speed, fix time, and Android's mock-location flag.
+  In the Android app, also the mobile network cells the phone sees (see "Mobile network cells" below).
 - **Not sent:** name, account, contacts, device identifiers.
 - The On-board privacy line changes from "Your position stays on this device" to say the passenger chose to share.
 
@@ -50,6 +51,27 @@ the **median** of those along the route (one wrong phone cannot move it); speed 
 - Radar (`/radar/trains`): rows get `position_basis` (`provider` / `passengers`), `passenger_count` and
   `position_reported_at`; journeys only passengers report appear too (no delay, no next station).
 - Website: the location badge reads "Passengers' GPS · N"; the radar panel shows "Data: Passengers' GPS (N phones)".
+
+## Mobile network cells (phase 1: learning)
+
+Goal: place a phone that has no GPS fix (inside a coach, cuttings, battery saver) approximately on its route from the
+cells it sees. Browsers and iOS do not expose cells, so this is Android-app only.
+
+- **Phone** (`CellInfoPlugin.java`, `src/lib/native/cells.ts`): a fresh scan (`requestCellInfoUpdate`, Android 10+;
+  after 3 s, or on older Android, the modem's last report from `getAllCellInfo()`). GSM/WCDMA/LTE/NR cells with a full
+  identity (radio, MCC, MNC, LAC/TAC, cell id); the connected cell is always kept (an idle modem does not re-report an
+  unchanged cell, so its timestamp can be an hour old), neighbours only if reported in the last 60 s. Connected cell
+  first, at most 12. Uses the location permission GPS tracking already has; never asks for one. Sent as `cells` with a shared
+  point; no cells (website, no permission, no SIM) is normal.
+- **Server** (`CellTowerService`): only when the point is **accepted** (all checks above), each cell's row in
+  `cell_towers` gets +1 sample, the point added to its latitude/longitude sums, its bounding box widened and
+  `last_seen_on` set to the day. Running totals only: no contributor, journey, point or time of day, so a row cannot be
+  traced to a passenger (a test asserts the columns). Kept indefinitely: it describes the network, not people.
+- **Not done yet:** using it. Phase 2 will estimate a position from the cells a phone sees when GPS is missing. Such a
+  position must be `type: estimated` with its range, labelled as approximate (network), never as GPS or reported, and
+  kept out of the passengers' median.
+- Verified on the emulator (2026-11-05): scan returns the emulator's LTE cell in ~0.4 s; two shared points through the
+  On-board share card were accepted and aggregated into one `cell_towers` row (test row deleted afterwards).
 
 ## Known limits
 

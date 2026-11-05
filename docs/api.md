@@ -96,7 +96,7 @@ Live response (`data`):
 
 ### Passenger-shared positions
 
-`POST /trains/{number}/crowd-samples {date, token, latitude, longitude, accuracy, speed?, recorded_at (epoch ms), simulated?}`
+`POST /trains/{number}/crowd-samples {date, token, latitude, longitude, accuracy, speed?, recorded_at (epoch ms), simulated?, cells? (≤ 12 × {radio: gsm|wcdma|lte|nr, mcc, mnc, area, cid}; Android app)}`
 (`throttle:crowd`, anonymous): one GPS fix a passenger chose to share. Always `202` with `{accepted, reason}`; reasons
 and checks in `docs/crowd-positions.md`. Live status `location` may then carry `basis: "passengers"`,
 `contributors` and `reported_at`; radar rows carry `position_basis`, `passenger_count` and `position_reported_at`.

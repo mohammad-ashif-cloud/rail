@@ -22,10 +22,11 @@ class CrowdSampleService
         private readonly RouteLocator $locator,
         private readonly TimetableProjector $projector,
         private readonly LiveStatusService $live,
+        private readonly CellTowerService $cells,
     ) {}
 
     /**
-     * @param  array{token: string, latitude: float, longitude: float, accuracy_m: float, speed_mps: ?float, recorded_at: CarbonImmutable, simulated: bool}  $fix
+     * @param  array{token: string, latitude: float, longitude: float, accuracy_m: float, speed_mps: ?float, recorded_at: CarbonImmutable, simulated: bool, cells?: list<array{radio: string, mcc: int, mnc: int, area: int, cid: int}>}  $fix
      * @return array{accepted: bool, reason: ?string}
      */
     public function ingest(Train $train, CarbonImmutable $journeyDate, array $fix, ?CarbonImmutable $now = null): array
@@ -91,6 +92,10 @@ class CrowdSampleService
             'recorded_at' => $fix['recorded_at'],
             'received_at' => $now,
         ]);
+        // Only points that passed every check teach where cells are heard along the line.
+        if (($fix['cells'] ?? []) !== []) {
+            $this->cells->record($fix['cells'], $fix['latitude'], $fix['longitude'], $now);
+        }
 
         return ['accepted' => true, 'reason' => null];
     }

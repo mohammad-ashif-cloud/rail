@@ -78,6 +78,11 @@ export default function AboutPage() {
             </p>
             <ul className="small text-muted-rv mb-0">
               <li>Sent only while GPS tracking is on and you have a connection: position, accuracy, speed and time, with the train and date.</li>
+              <li>
+                In the Android app, also the IDs of the mobile network towers your phone sees at that moment (network, area and tower number, nothing
+                about your phone or SIM). We keep only a running average of where each tower is seen from along the line, so later a phone without GPS
+                can be placed approximately. Such a position is always shown as an estimate.
+              </li>
               <li>No name, account, contacts or IP address is stored. A random code, new each time you turn sharing on, links your points for one journey.</li>
               <li>Your points are deleted after one hour. Others only see the train&apos;s position, combined from everyone sharing, never your track.</li>
               <li>A position that does not fit the train&apos;s route or timetable is not used.</li>
