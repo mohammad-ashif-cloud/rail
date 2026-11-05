@@ -1,0 +1,214 @@
+{
+  "success": true,
+  "data": {
+    "station": {
+      "code": "TAAA",
+      "name": "Test Place 1",
+      "city": "Test Place 2",
+      "elevation_m": 215,
+      "lat": 20.64177,
+      "lng": 75.22027,
+      "stationType": "junction",
+      "popularity": 0,
+      "railwayLines": null,
+      "facilities": []
+    },
+    "trains": [
+      {
+        "train": {
+          "number": "91000",
+          "name": "Test Place 3",
+          "type": "EMU",
+          "source": {
+            "code": "TAAA",
+            "name": "Test Place 1"
+          },
+          "destination": {
+            "code": "TAAB",
+            "name": "Test Place 4"
+          },
+          "runDays": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat"
+          ]
+        },
+        "stop": {
+          "sequence": 1,
+          "arrival": null,
+          "departure": "00:10",
+          "arrivalDay": null,
+          "departureDay": 1,
+          "distance": 0,
+          "stopType": "origin"
+        }
+      },
+      {
+        "train": {
+          "number": "91001",
+          "name": "Test Place 5",
+          "type": "EMU",
+          "source": {
+            "code": "TAAC",
+            "name": "Test Place 6"
+          },
+          "destination": {
+            "code": "TAAD",
+            "name": "Test Place 7"
+          },
+          "runDays": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat"
+          ]
+        },
+        "stop": {
+          "sequence": 24,
+          "arrival": "23:50",
+          "departure": "00:10",
+          "arrivalDay": 2,
+          "departureDay": 2,
+          "distance": 141.2,
+          "stopType": "halt"
+        }
+      },
+      {
+        "train": {
+          "number": "91002",
+          "name": "Test Place 8",
+          "type": "EMU",
+          "source": {
+            "code": "TAAA",
+            "name": "Test Place 1"
+          },
+          "destination": {
+            "code": "TAAE",
+            "name": "Test Place 9"
+          },
+          "runDays": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat"
+          ]
+        },
+        "stop": {
+          "sequence": 1,
+          "arrival": null,
+          "departure": "00:15",
+          "arrivalDay": null,
+          "departureDay": 1,
+          "distance": 0,
+          "stopType": "origin"
+        }
+      },
+      {
+        "train": {
+          "number": "91003",
+          "name": "Test Place 10",
+          "type": "Superfast Express",
+          "source": {
+            "code": "TAAF",
+            "name": "Test Place 11"
+          },
+          "destination": {
+            "code": "TAAA",
+            "name": "Test Place 1"
+          },
+          "runDays": [
+            "wed"
+          ]
+        },
+        "stop": {
+          "sequence": 361,
+          "arrival": "00:20",
+          "departure": null,
+          "arrivalDay": 3,
+          "departureDay": null,
+          "distance": 2385.3,
+          "stopType": "destination"
+        }
+      },
+      {
+        "train": {
+          "number": "91004",
+          "name": "Test Place 12",
+          "type": "EMU",
+          "source": {
+            "code": "TAAG",
+            "name": "Test Place 13"
+          },
+          "destination": {
+            "code": "TAAB",
+            "name": "Test Place 4"
+          },
+          "runDays": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat"
+          ]
+        },
+        "stop": {
+          "sequence": 19,
+          "arrival": "00:25",
+          "departure": "00:30",
+          "arrivalDay": 2,
+          "departureDay": 2,
+          "distance": 99.8,
+          "stopType": "halt"
+        }
+      },
+      {
+        "train": {
+          "number": "91005",
+          "name": "Test Place 14",
+          "type": "Train on Demand",
+          "source": {
+            "code": "TAAH",
+            "name": "Test Place 15"
+          },
+          "destination": {
+            "code": "TAAI",
+            "name": "Test Place 16"
+          },
+          "runDays": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat"
+          ]
+        },
+        "stop": {
+          "sequence": 19,
+          "arrival": "01:05",
+          "departure": "01:07",
+          "arrivalDay": 2,
+          "departureDay": 2,
+          "distance": 89.9,
+          "stopType": "halt"
+        }
+      }
+    ],
+    "count": 364,
+    "includeIntermediate": false
+  },
+  "meta": {
+    "timestamp": "2026-11-02T11:51:59+05:30",
+    "traceId": "00000000-0000-0000-0000-000000000000",
+    "source": "database",
+    "executionTime": 11
+  }
+}

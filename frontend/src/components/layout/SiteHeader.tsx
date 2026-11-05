@@ -8,7 +8,7 @@ import { DesktopNav, MobileMenu, NavLinks } from './NavLinks';
 export function SiteHeader() {
   return (
     <header className="rv-header">
-      <div className="container-xxl h-100 d-flex align-items-center gap-3">
+      <div className="container-fluid h-100 d-flex align-items-center gap-3">
         <Link href="/" className="rv-brand flex-shrink-0" aria-label="RailVerse 3D home">
           <span className="rv-brand-mark" aria-hidden>
             <TrainTrack size={17} strokeWidth={2.4} />

@@ -4,8 +4,11 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Routes\Services\RouteService;
 use App\Domain\Stations\Services\StationService;
+use App\Domain\Trains\Services\TrainInsightsService;
 use App\Domain\Trains\Services\TrainService;
+use App\Http\Controllers\Api\V1\Concerns\RespondsWithProviderData;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\CurrentBetweenRequest;
 use App\Http\Requests\Api\V1\RoutesBetweenRequest;
 use App\Http\Resources\V1\TrainResource;
 use App\Http\Resources\V1\TrainStopResource;
@@ -13,6 +16,8 @@ use Illuminate\Http\JsonResponse;
 
 class RouteController extends Controller
 {
+    use RespondsWithProviderData;
+
     public function __construct(private readonly RouteService $routes) {}
 
     public function between(RoutesBetweenRequest $request, StationService $stations): JsonResponse
@@ -34,11 +39,25 @@ class RouteController extends Controller
     }
 
     /**
+     * Trains between two stations from the provider's current timetable (includes services newer than
+     * the 2016 dataset, and running days).
+     */
+    public function current(CurrentBetweenRequest $request, TrainInsightsService $insights): JsonResponse
+    {
+        $options = $request->options();
+
+        return $this->provider(
+            $insights->between($request->validated('from'), $request->validated('to'), $options),
+            empty($options['live']) ? 3600 : 60,
+        );
+    }
+
+    /**
      * A route is identified by the train number that operates it.
      */
     public function show(string $id, TrainService $trains): JsonResponse
     {
-        $train = $trains->withRoute($trains->findByNumber($id) ?? abort(404, "Route {$id} was not found."));
+        $train = $trains->withCurrentRoute($trains->findByNumber($id) ?? abort(404, "Route {$id} was not found."));
 
         return response()->json([
             'data' => [

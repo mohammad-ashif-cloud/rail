@@ -1,0 +1,30 @@
+{
+  "success": true,
+  "data": [
+    {
+      "number": "91000",
+      "name": "Test Place 1",
+      "popularity": 10150,
+      "source": "TAAA",
+      "sourceName": "Test Place 2",
+      "dest": "TAAB",
+      "destName": "Test Place 3",
+      "destination": "Test Place 3",
+      "type": null,
+      "runDays": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat"
+      ]
+    }
+  ],
+  "meta": {
+    "timestamp": "2026-11-02T11:51:05+05:30",
+    "traceId": "00000000-0000-0000-0000-000000000000",
+    "source": "database",
+    "executionTime": 2
+  }
+}

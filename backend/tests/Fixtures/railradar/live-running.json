@@ -1,0 +1,64 @@
+{
+    "success": true,
+    "data": {
+        "trainNumber": "90001",
+        "trainName": "Test Express",
+        "startDate": "2026-10-31",
+        "lastUpdatedAt": "2026-10-31T11:15:00+05:30",
+        "status": "running",
+        "train": {
+            "number": "90001",
+            "name": "Test Express",
+            "type": "Test",
+            "source": { "code": "TAAA", "name": "Test Station TAAA", "lat": 20.0, "lng": 75.0 },
+            "destination": { "code": "TCCC", "name": "Test Station TCCC", "lat": 22.0, "lng": 77.0 },
+            "runDays": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+        },
+        "isLive": true,
+        "trackingMode": "real-time",
+        "previousHalt": { "stationCode": "TBBB", "stationName": "Test Station TBBB", "sequence": 2, "distance": 40 },
+        "nextHalt": { "stationCode": "TCCC", "stationName": "Test Station TCCC", "sequence": 4, "distance": 80 },
+        "delayMinutes": 10,
+        "currentLocation": {
+            "stationCode": "TBBB",
+            "stationName": "Test Station TBBB",
+            "sequence": 2,
+            "status": "departed",
+            "isHalt": true,
+            "distanceFromOriginKm": 48,
+            "distanceFromLastStationKm": 8,
+            "segmentProgress": 0.4,
+            "delayMinutes": 10
+        },
+        "route": [
+            {
+                "sequence": 1, "stationCode": "TAAA", "stationName": "Test Station TAAA", "isHalt": true, "status": "departed",
+                "scheduledDeparture": "2026-10-31T10:00:00+05:30", "departureDay": 1,
+                "actualDeparture": "2026-10-31T10:05:00+05:30", "delayDeparture": 5, "distance": 0
+            },
+            {
+                "sequence": 2, "stationCode": "TBBB", "stationName": "Test Station TBBB", "isHalt": true, "status": "departed",
+                "scheduledArrival": "2026-10-31T11:00:00+05:30", "arrivalDay": 1,
+                "scheduledDeparture": "2026-10-31T11:10:00+05:30", "departureDay": 1,
+                "actualArrival": "2026-10-31T11:08:00+05:30", "delayArrival": 8,
+                "actualDeparture": "2026-10-31T11:20:00+05:30", "delayDeparture": 10, "distance": 40
+            },
+            {
+                "sequence": 3, "stationCode": "TPAS", "stationName": "Test Station TPAS", "isHalt": false, "status": "upcoming",
+                "scheduledArrival": "2026-10-31T11:40:00+05:30", "arrivalDay": 1,
+                "scheduledDeparture": "2026-10-31T11:40:00+05:30", "departureDay": 1, "distance": 60
+            },
+            {
+                "sequence": 4, "stationCode": "TCCC", "stationName": "Test Station TCCC", "isHalt": true, "status": "upcoming",
+                "scheduledArrival": "2026-10-31T12:10:00+05:30", "arrivalDay": 1,
+                "actualArrival": "2026-10-31T12:20:00+05:30", "delayArrival": 10, "distance": 80, "provenance": "predicted"
+            }
+        ],
+        "exceptions": []
+    },
+    "meta": {
+        "timestamp": "2026-10-31T11:16:00+05:30",
+        "traceId": "00000000-0000-0000-0000-000000000000",
+        "source": "hybrid"
+    }
+}

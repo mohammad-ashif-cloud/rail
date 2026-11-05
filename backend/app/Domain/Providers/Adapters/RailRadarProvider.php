@@ -5,11 +5,10 @@ namespace App\Domain\Providers\Adapters;
 use App\Domain\Providers\Contracts\RailwayDataProvider;
 use App\Domain\Providers\Data\ProviderLiveStatus;
 use App\Domain\Providers\Exceptions\ProviderException;
+use App\Domain\Providers\RailRadar\RailRadarTransport;
 use App\Domain\Railway\Enums\LocationType;
 use App\Domain\Railway\Enums\RunningStatus;
 use Carbon\CarbonImmutable;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
@@ -17,16 +16,29 @@ use Throwable;
  *
  * Disabled unless RAILRADAR_ENABLED=true and RAILRADAR_API_KEY is set.
  *
- * Publicly documented: base URL https://api.railradar.in/v1, Bearer auth, GET /trains/{number}/live,
- * envelope { success, data: { trainNumber, trainName, status, delayMinutes }, meta: { timestamp, source } }.
+ * Mapping verified against real responses on 2026-11-01 (Developer plan): base URL https://api.railradar.in/v1,
+ * Bearer auth, GET /trains/{number}/live?date=Y-m-d, envelope { success, data, meta: { timestamp, source } }.
+ * Relevant fields: data.status (`not-started`, `running`, …), data.trackingMode (`none`, `real-time`),
+ * data.delayMinutes, data.lastUpdatedAt, data.currentLocation { stationCode, sequence, status (`at-station`,
+ * `departed`), distanceFromOriginKm, speedKmh? }, data.route[] { sequence, stationCode, distance, status, scheduled*,
+ * actualArrival?, actualDeparture?, delayArrival?, delayDeparture?, provenance? }.
  *
- * NOT publicly documented (verify against a real response before enabling in production):
- * the coordinate fields (`data.currentLocation.latitude|longitude`), station fields
- * (`data.lastStation.code`, `data.nextStation.code`), `data.speedKmh` and `data.lastUpdatedAt`.
- * Absent fields are treated as unavailable; nothing is inferred from them.
+ * Classification:
+ *  - The API returns no coordinates, not even on paid plans. Positions are therefore never `reported`;
+ *    JourneyRecorder estimates them from the reported station or delay.
+ *  - With trackingMode `none` (or a train that has not started) the response is a timetable prediction,
+ *    so nothing is returned except a cancellation. Route stops with provenance `predicted` are forecasts.
+ *  - Station events: actual times are only taken from route stops the train has reached (status `arrived` or
+ *    `departed`) that are not `predicted`. ProviderLiveStatus also drops any "actual" time later than the report.
  */
 class RailRadarProvider implements RailwayDataProvider
 {
+    /** Route stop statuses meaning the train has been there. */
+    private const REACHED = ['arrived', 'departed'];
+
+    /** Route points either side of the current one passed on for position estimates. */
+    private const ROUTE_WINDOW = 8;
+
     public function key(): string
     {
         return 'railradar';
@@ -37,10 +49,11 @@ class RailRadarProvider implements RailwayDataProvider
         return 'RailRadar API';
     }
 
+    public function __construct(private readonly RailRadarTransport $transport) {}
+
     public function isConfigured(): bool
     {
-        return (bool) config('railverse.providers.railradar.enabled')
-            && filled(config('railverse.providers.railradar.api_key'));
+        return $this->transport->isConfigured();
     }
 
     public function isDemo(): bool
@@ -50,36 +63,22 @@ class RailRadarProvider implements RailwayDataProvider
 
     public function capabilities(): array
     {
-        return ['live_status'];
+        // api = the wider RailRadar API used through RailRadarClient (schedules, boards, geometry, ...).
+        return ['live_status', 'api'];
+    }
+
+    public function sourceNote(): ?string
+    {
+        return 'Live running data that combines crowdsourced and official running information. It may lag or contain errors.';
     }
 
     public function liveStatus(string $trainNumber, CarbonImmutable $journeyDate): ?ProviderLiveStatus
     {
-        $config = config('railverse.providers.railradar');
+        $response = $this->transport->send('GET', '/trains/'.rawurlencode($trainNumber).'/live', [
+            'date' => $journeyDate->format('Y-m-d'),
+        ]);
 
-        try {
-            $response = Http::baseUrl($config['base_url'])
-                ->withToken($config['api_key'])
-                ->acceptJson()
-                ->timeout($config['timeout'])
-                ->get('/trains/'.rawurlencode($trainNumber).'/live', [
-                    'date' => $journeyDate->format('Y-m-d'),
-                ]);
-        } catch (ConnectionException $e) {
-            throw new ProviderException('Connection to RailRadar failed');
-        }
-
-        if ($response->status() === 404) {
-            return null;
-        }
-
-        if (! $response->successful()) {
-            throw new ProviderException('RailRadar responded with HTTP '.$response->status(), $response->status());
-        }
-
-        $body = $response->json();
-
-        return $this->map($body, $trainNumber, $journeyDate, $response->status());
+        return $response['found'] ? $this->map($response['body'], $trainNumber, $journeyDate) : null;
     }
 
     /**
@@ -109,28 +108,145 @@ class RailRadarProvider implements RailwayDataProvider
             throw ProviderException::invalidResponse('no timestamp', $status);
         }
 
-        $lat = $this->number($data['currentLocation']['latitude'] ?? null);
-        $lng = $this->number($data['currentLocation']['longitude'] ?? null);
+        $runningStatus = $this->mapStatus($data['status'] ?? null);
+        $statusText = is_string($data['status'] ?? null) ? mb_substr($data['status'], 0, 255) : null;
+
+        if (! $this->isObserved($data, $runningStatus)) {
+            // A timetable prediction, not an observation. Only a cancellation is worth passing on.
+            return $runningStatus === RunningStatus::Cancelled
+                ? new ProviderLiveStatus(
+                    trainNumber: $trainNumber,
+                    journeyDate: $journeyDate->format('Y-m-d'),
+                    reportedAt: $reportedAt,
+                    runningStatus: $runningStatus,
+                    locationType: LocationType::Unknown,
+                    statusText: $statusText,
+                )
+                : null;
+        }
+
+        $current = is_array($data['currentLocation'] ?? null) ? $data['currentLocation'] : [];
+        $atStation = ($current['status'] ?? null) === 'at-station';
+        if ($runningStatus === RunningStatus::Running && $atStation) {
+            $runningStatus = RunningStatus::AtStation;
+        }
+
+        $delay = $data['delayMinutes'] ?? $current['delayMinutes'] ?? null;
+        $speed = $current['speedKmh'] ?? $data['speedKmh'] ?? null;
 
         return new ProviderLiveStatus(
             trainNumber: $trainNumber,
             journeyDate: $journeyDate->format('Y-m-d'),
             reportedAt: $reportedAt,
-            runningStatus: $this->mapStatus($data['status'] ?? null),
+            runningStatus: $runningStatus,
+            // The observation (station, delay) is reported; the API has no coordinates.
             locationType: LocationType::Reported,
-            latitude: $lat,
-            longitude: $lng,
-            delayMinutes: is_numeric($data['delayMinutes'] ?? null) ? (int) $data['delayMinutes'] : null,
-            speedKmh: is_numeric($data['speedKmh'] ?? null) ? (int) $data['speedKmh'] : null,
-            lastStationCode: $this->code($data['lastStation']['code'] ?? null),
-            nextStationCode: $this->code($data['nextStation']['code'] ?? null),
-            statusText: is_string($data['status'] ?? null) ? mb_substr($data['status'], 0, 255) : null,
+            delayMinutes: is_numeric($delay) ? (int) $delay : null,
+            speedKmh: is_numeric($speed) ? (int) $speed : null,
+            lastStationCode: $this->code($current['stationCode'] ?? null),
+            nextStationCode: $this->code($data['nextHalt']['stationCode'] ?? null),
+            statusText: $statusText,
+            distanceKm: $atStation ? null : $this->number($current['distanceFromOriginKm'] ?? null),
+            routeKm: $atStation ? [] : $this->routeAround($data['route'] ?? null, $current['sequence'] ?? null),
+            nextScheduledArrival: $this->scheduledArrival($data['route'] ?? null, $data['nextHalt'] ?? null),
+            stationEvents: $this->stationEvents($data['route'] ?? null),
         );
+    }
+
+    /**
+     * Actual arrival/departure times at stops already reached. Forecasts (provenance `predicted`) are skipped.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function stationEvents(mixed $route): array
+    {
+        if (! is_array($route)) {
+            return [];
+        }
+
+        $events = [];
+        foreach ($route as $stop) {
+            if (! is_array($stop) || ($stop['provenance'] ?? null) === 'predicted' || ! in_array($stop['status'] ?? null, self::REACHED, true)) {
+                continue;
+            }
+            $code = $this->code($stop['stationCode'] ?? null);
+            if ($code === null || ! is_int($stop['sequence'] ?? null)) {
+                continue;
+            }
+            $events[] = [
+                'code' => $code,
+                'sequence' => $stop['sequence'],
+                'actual_arrival' => $this->parseTime($stop['actualArrival'] ?? null),
+                'actual_departure' => $this->parseTime($stop['actualDeparture'] ?? null),
+                'arrival_delay' => is_numeric($stop['delayArrival'] ?? null) ? (int) $stop['delayArrival'] : null,
+                'departure_delay' => is_numeric($stop['delayDeparture'] ?? null) ? (int) $stop['delayDeparture'] : null,
+            ];
+        }
+
+        return $events;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function isObserved(array $data, RunningStatus $status): bool
+    {
+        $mode = is_string($data['trackingMode'] ?? null) ? strtolower($data['trackingMode']) : '';
+
+        return $mode !== '' && $mode !== 'none'
+            && ! in_array($status, [RunningStatus::NotStarted, RunningStatus::Cancelled, RunningStatus::Unknown], true);
+    }
+
+    /**
+     * Route points near the current one with their distance from the origin. A window rather than the two
+     * neighbours, because stations opened or renamed after 2016 are missing from our reference data.
+     *
+     * @return list<array{code: string, km: float}>
+     */
+    private function routeAround(mixed $route, mixed $sequence): array
+    {
+        if (! is_array($route) || ! is_numeric($sequence)) {
+            return [];
+        }
+
+        $points = [];
+        foreach ($route as $stop) {
+            $seq = is_array($stop) ? ($stop['sequence'] ?? null) : null;
+            if (! is_int($seq) || abs($seq - (int) $sequence) > self::ROUTE_WINDOW) {
+                continue;
+            }
+            $code = $this->code($stop['stationCode'] ?? null);
+            $km = $this->number($stop['distance'] ?? null);
+            if ($code !== null && $km !== null) {
+                $points[$seq] = ['code' => $code, 'km' => $km];
+            }
+        }
+        ksort($points);
+
+        return array_values($points);
+    }
+
+    /**
+     * Timetabled (not predicted) arrival at the next halt, from RailRadar's current timetable.
+     */
+    private function scheduledArrival(mixed $route, mixed $nextHalt): ?CarbonImmutable
+    {
+        if (! is_array($route) || ! is_array($nextHalt) || ! is_int($nextHalt['sequence'] ?? null)) {
+            return null;
+        }
+        foreach ($route as $stop) {
+            if (is_array($stop) && ($stop['sequence'] ?? null) === $nextHalt['sequence']
+                && $this->code($stop['stationCode'] ?? null) === $this->code($nextHalt['stationCode'] ?? null)) {
+                return $this->parseTime($stop['scheduledArrival'] ?? null);
+            }
+        }
+
+        return null;
     }
 
     private function mapStatus(mixed $status): RunningStatus
     {
-        $s = is_string($status) ? strtolower($status) : '';
+        $s = is_string($status) ? str_replace(['-', '_'], ' ', strtolower($status)) : '';
 
         return match (true) {
             str_contains($s, 'cancel') => RunningStatus::Cancelled,

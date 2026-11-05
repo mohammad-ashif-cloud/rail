@@ -7,13 +7,15 @@ use App\Domain\Providers\Data\ProviderLiveStatus;
 use App\Domain\Providers\Exceptions\ProviderException;
 use App\Domain\Providers\Models\ProviderSyncLog;
 use App\Domain\Providers\Models\RailwayProvider;
+use App\Domain\Railway\Support\RailwayClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Chooses providers by priority, applies a circuit breaker, records sync logs and caches results.
+ * Chooses providers by priority, applies a circuit breaker, a daily call budget and provider back-off,
+ * records sync logs and caches results.
  */
 class ProviderManager
 {
@@ -77,11 +79,19 @@ class ProviderManager
      */
     public function liveStatus(string $trainNumber, CarbonImmutable $journeyDate, ?string $only = null): ?array
     {
-        foreach ($this->available() as ['model' => $model, 'adapter' => $adapter]) {
+        $available = $this->available();
+        // With a real provider configured, "no observation" is an answer: the demo provider never fills in for it
+        // (it would replace real data with a timetable projection). The demo is for environments without one.
+        $realConfigured = collect($available)->contains(fn ($e) => ! $e['adapter']->isDemo());
+
+        foreach ($available as ['model' => $model, 'adapter' => $adapter]) {
             if ($only !== null && $adapter->key() !== $only) {
                 continue;
             }
-            if ($this->circuitOpen($model)) {
+            if ($realConfigured && $adapter->isDemo() && $only === null) {
+                continue;
+            }
+            if ($this->circuitOpen($model) || $this->paused($adapter)) {
                 continue;
             }
 
@@ -90,6 +100,10 @@ class ProviderManager
             if (is_array($cached) && array_key_exists('status', $cached)) {
                 $status = $cached['status'];
             } else {
+                if ($this->budgetRemaining($adapter) === 0) {
+                    continue;
+                }
+                $this->countCall($adapter);
                 $status = $this->call($model, $adapter, 'live_status', fn () => $adapter->liveStatus($trainNumber, $journeyDate));
                 if ($status === false) {
                     continue; // failed; try the next provider
@@ -103,6 +117,62 @@ class ProviderManager
         }
 
         return null;
+    }
+
+    /**
+     * One request to a provider's wider API (anything but live status), with the same protection as
+     * live status: active + configured check, circuit breaker, provider back-off, daily budget and sync log.
+     * Caching is up to the caller.
+     *
+     * @param  string  $endpoint  logged as-is: it must never contain personal data (e.g. a PNR)
+     * @return mixed|false the callback result, or false when the provider is unavailable or the call failed
+     */
+    public function guarded(string $key, string $endpoint, callable $callback): mixed
+    {
+        foreach ($this->available('api') as ['model' => $model, 'adapter' => $adapter]) {
+            if ($adapter->key() !== $key) {
+                continue;
+            }
+            if ($this->circuitOpen($model) || $this->paused($adapter) || $this->budgetRemaining($adapter) === 0) {
+                return false;
+            }
+            $this->countCall($adapter);
+
+            return $this->call($model, $adapter, $endpoint, $callback);
+        }
+
+        return false;
+    }
+
+    /**
+     * Calls left today under the provider's daily budget, or null when it has none.
+     */
+    public function budgetRemaining(RailwayDataProvider $adapter): ?int
+    {
+        $budget = (int) config("railverse.providers.{$adapter->key()}.daily_budget", 0);
+        if ($budget <= 0) {
+            return null;
+        }
+
+        return max(0, $budget - (int) Cache::get($this->budgetKey($adapter), 0));
+    }
+
+    /** The provider asked us to back off (rate limit or quota exhausted). */
+    public function paused(RailwayDataProvider $adapter): bool
+    {
+        return Cache::has('provider:'.$adapter->key().':paused');
+    }
+
+    private function countCall(RailwayDataProvider $adapter): void
+    {
+        $key = $this->budgetKey($adapter);
+        Cache::add($key, 0, now()->addDays(2));
+        Cache::increment($key);
+    }
+
+    private function budgetKey(RailwayDataProvider $adapter): string
+    {
+        return 'provider:'.$adapter->key().':calls:'.RailwayClock::today()->format('Y-m-d');
     }
 
     public function circuitOpen(RailwayProvider $model): bool
@@ -127,6 +197,10 @@ class ProviderManager
             return $result;
         } catch (ProviderException $e) {
             $this->recordFailure($model, $endpoint, $started, $e->statusCode, $e->getMessage());
+            if ($e->retryAfterSeconds !== null) {
+                Cache::put('provider:'.$adapter->key().':paused', true, $e->retryAfterSeconds);
+                Log::warning('Railway provider asked to back off', ['provider' => $adapter->key(), 'seconds' => $e->retryAfterSeconds, 'reason' => $e->getMessage()]);
+            }
         } catch (Throwable $e) {
             $this->recordFailure($model, $endpoint, $started, null, 'Unexpected '.class_basename($e));
             Log::warning('Railway provider error', ['provider' => $adapter->key(), 'exception' => class_basename($e)]);

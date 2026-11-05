@@ -4,7 +4,7 @@ import { forbidden, getSessionToken, isSameOrigin, upstream } from '@/lib/sessio
  * Authenticated proxy to the Laravel user endpoints. Only an explicit allow-list of paths is
  * forwarded, so this cannot be used to reach arbitrary upstream URLs.
  */
-const ALLOWED = /^(auth\/me|me\/(saved-trains(\/[0-9A-Za-z]{4,6})?|alerts(\/\d{1,10})?|notifications))$/;
+const ALLOWED = /^(auth\/me|me\/(saved-trains(\/[0-9A-Za-z]{4,6})?|alerts(\/\d{1,10})?|notifications|push-subscriptions(\/(remove|test))?))$/;
 
 type Ctx = { params: Promise<{ path: string[] }> };
 

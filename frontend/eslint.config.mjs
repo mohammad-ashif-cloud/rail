@@ -12,6 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Third-party files copied from node_modules (scripts/copy-maplibre-worker.mjs).
+    "public/vendor/**",
+    // Android app: build output and the generated native project.
+    "mobile/dist/**",
+    "mobile/android/**",
   ]),
 ]);
 

@@ -6,7 +6,10 @@ use RuntimeException;
 
 class ProviderException extends RuntimeException
 {
-    public function __construct(string $message, public readonly ?int $statusCode = null)
+    /**
+     * @param  ?int  $retryAfterSeconds  set when the provider asked us to back off (rate limit or quota exhausted)
+     */
+    public function __construct(string $message, public readonly ?int $statusCode = null, public readonly ?int $retryAfterSeconds = null)
     {
         parent::__construct($message);
     }

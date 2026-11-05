@@ -171,6 +171,9 @@ snapshots or object storage). Test a restore periodically:
 - [ ] Only ports 22/80/443 open (ufw); MySQL/Redis not published
 - [ ] HTTPS working, HSTS header present
 - [ ] Demo provider off; live provider enabled only with verified rights
+- [ ] Web push (optional): `docker compose ... exec app php artisan push:vapid-keys`, put both keys and a real
+      `WEB_PUSH_SUBJECT` (`mailto:` or the site URL) in the server `.env`. Keep the keys: new keys invalidate every
+      browser subscription. Push needs HTTPS in production (browsers allow plain HTTP on `localhost` only).
 - [ ] Backups scheduled and a restore tested
 - [ ] `/api/v1/health` monitored
 - [ ] Smoke test in a browser: register, sign in, save a train, add an alert. This exercises the `/api/session/*`

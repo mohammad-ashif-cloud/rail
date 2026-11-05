@@ -1,0 +1,186 @@
+{
+  "success": true,
+  "data": {
+    "trainNumber": "91000",
+    "trainName": "Test Train 1",
+    "startDate": "2026-11-02",
+    "lastUpdatedAt": "2026-11-02T11:51:45+05:30",
+    "status": "running",
+    "train": {
+      "number": "91000",
+      "name": "Test Train 1",
+      "type": "Superfast Express",
+      "category": "Express",
+      "source": {
+        "code": "TAAA",
+        "name": "Test Place 2",
+        "lat": 20.64925,
+        "lng": 75.31503
+      },
+      "destination": {
+        "code": "TAAB",
+        "name": "Test Place 3",
+        "lat": 20.40286,
+        "lng": 75.26364
+      },
+      "runDays": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat"
+      ],
+      "distance": 1382.1,
+      "duration": 1430,
+      "avgSpeed": 58,
+      "maxSpeed": 104.3,
+      "totalHalts": 21,
+      "returnTrain": "91001",
+      "coachPosition": "ENG-SLRD-GEN-GEN-GEN-S1-S2-S3-S4-S5-S6-S7-M1-M2-B1-B2-B3-B4-A1-A2-GEN-GEN-LPR"
+    },
+    "isLive": true,
+    "trackingMode": "real-time",
+    "previousHalt": {
+      "stationCode": "TAAC",
+      "stationName": "Test Place 4",
+      "sequence": 32,
+      "distance": 196.9
+    },
+    "nextHalt": {
+      "stationCode": "TAAD",
+      "stationName": "Test Place 5",
+      "sequence": 62,
+      "distance": 428.2
+    },
+    "delayMinutes": 14,
+    "currentLocation": {
+      "stationCode": "TAAE",
+      "stationName": "Test Place 6",
+      "sequence": 39,
+      "status": "departed",
+      "isHalt": false,
+      "coordinates": {
+        "lat": 20.92071,
+        "lng": 75.82395
+      },
+      "distanceFromOriginKm": 264.1,
+      "distanceFromLastStationKm": 0,
+      "segmentProgress": 0,
+      "delayMinutes": 14
+    },
+    "route": [
+      {
+        "sequence": 1,
+        "stationCode": "TAAA",
+        "stationName": "Test Place 2",
+        "isHalt": true,
+        "status": "departed",
+        "coachPosition": "ENG-SLRD-GEN-GEN-GEN-S1-S2-S3-S4-S5-S6-S7-M1-M2-B1-B2-B3-B4-A1-A2-GEN-GEN-LPR",
+        "lat": 20.64925,
+        "lng": 75.31503,
+        "scheduledDeparture": "2026-11-02T08:10:00+05:30",
+        "departureDay": 1,
+        "actualDeparture": "2026-11-02T08:21:01+05:30",
+        "provenance": "observed",
+        "delayDeparture": 11,
+        "platform": "1",
+        "distance": 0,
+        "speedToNextStationKmph": 28
+      },
+      {
+        "sequence": 2,
+        "stationCode": "TAAF",
+        "stationName": "Test Place 7",
+        "isHalt": false,
+        "status": "departed",
+        "coachPosition": "ENG-SLRD-GEN-GEN-GEN-S1-S2-S3-S4-S5-S6-S7-M1-M2-B1-B2-B3-B4-A1-A2-GEN-GEN-LPR",
+        "lat": 20.66147,
+        "lng": 75.3294,
+        "scheduledArrival": "2026-11-02T08:14:00+05:30",
+        "arrivalDay": 1,
+        "scheduledDeparture": "2026-11-02T08:14:00+05:30",
+        "departureDay": 1,
+        "distance": 2,
+        "speedToNextStationKmph": 28
+      },
+      {
+        "sequence": 3,
+        "stationCode": "TAAG",
+        "stationName": "Test Place 8",
+        "isHalt": false,
+        "status": "departed",
+        "coachPosition": "ENG-SLRD-GEN-GEN-GEN-S1-S2-S3-S4-S5-S6-S7-M1-M2-B1-B2-B3-B4-A1-A2-GEN-GEN-LPR",
+        "lat": 20.67408,
+        "lng": 75.36456,
+        "scheduledArrival": "2026-11-02T08:22:00+05:30",
+        "arrivalDay": 1,
+        "scheduledDeparture": "2026-11-02T08:22:00+05:30",
+        "departureDay": 1,
+        "distance": 5.8,
+        "speedToNextStationKmph": 28
+      },
+      {
+        "sequence": 4,
+        "stationCode": "TAAH",
+        "stationName": "Test Place 9",
+        "isHalt": true,
+        "status": "departed",
+        "coachPosition": "ENG-SLRD-GEN-GEN-GEN-S1-S2-S3-S4-S5-S6-S7-M1-M2-B1-B2-B3-B4-A1-A2-GEN-GEN-LPR",
+        "lat": 20.6529,
+        "lng": 75.4284,
+        "scheduledArrival": "2026-11-02T08:37:00+05:30",
+        "arrivalDay": 1,
+        "scheduledDeparture": "2026-11-02T08:39:00+05:30",
+        "departureDay": 1,
+        "actualArrival": "2026-11-02T08:43:28+05:30",
+        "actualDeparture": "2026-11-02T08:50:36+05:30",
+        "provenance": "observed",
+        "delayArrival": 6,
+        "delayDeparture": 12,
+        "platform": "2",
+        "distance": 12.6,
+        "speedToNextStationKmph": 104.3
+      },
+      {
+        "sequence": 5,
+        "stationCode": "TAAI",
+        "stationName": "Test Place 10",
+        "isHalt": false,
+        "status": "departed",
+        "coachPosition": "ENG-SLRD-GEN-GEN-GEN-S1-S2-S3-S4-S5-S6-S7-M1-M2-B1-B2-B3-B4-A1-A2-GEN-GEN-LPR",
+        "lat": 20.6267,
+        "lng": 75.46176,
+        "scheduledArrival": "2026-11-02T08:42:00+05:30",
+        "arrivalDay": 1,
+        "scheduledDeparture": "2026-11-02T08:42:00+05:30",
+        "departureDay": 1,
+        "distance": 17,
+        "speedToNextStationKmph": 104.3
+      },
+      {
+        "sequence": 6,
+        "stationCode": "TAAJ",
+        "stationName": "Test Place 11",
+        "isHalt": false,
+        "status": "departed",
+        "coachPosition": "ENG-SLRD-GEN-GEN-GEN-S1-S2-S3-S4-S5-S6-S7-M1-M2-B1-B2-B3-B4-A1-A2-GEN-GEN-LPR",
+        "lat": 20.5875,
+        "lng": 75.49581,
+        "scheduledArrival": "2026-11-02T08:45:00+05:30",
+        "arrivalDay": 1,
+        "scheduledDeparture": "2026-11-02T08:45:00+05:30",
+        "departureDay": 1,
+        "distance": 22.5,
+        "speedToNextStationKmph": 104.3
+      }
+    ],
+    "exceptions": []
+  },
+  "meta": {
+    "timestamp": "2026-11-02T11:52:08+05:30",
+    "traceId": "00000000-0000-0000-0000-000000000000",
+    "source": "hybrid",
+    "executionTime": 6
+  }
+}

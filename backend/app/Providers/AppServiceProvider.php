@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Domain\Alerts\Push\PushGateway;
+use App\Domain\Alerts\Push\WebPushGateway;
 use App\Domain\Providers\Adapters\DemoProvider;
 use App\Domain\Providers\Adapters\RailRadarProvider;
 use App\Domain\Providers\Services\ProviderManager;
@@ -24,6 +26,7 @@ class AppServiceProvider extends ServiceProvider
             $app->make(RailRadarProvider::class),
             $app->make(DemoProvider::class),
         ]));
+        $this->app->singleton(PushGateway::class, WebPushGateway::class);
     }
 
     /**
@@ -56,6 +59,12 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api', $perVisitor('public'));
         RateLimiter::for('search', $perVisitor('search'));
         RateLimiter::for('live', $perVisitor('live'));
+        // Passenger tools spend provider quota on every new query: stricter, and never shared by cache fills.
+        RateLimiter::for('tools', fn (Request $request) => Limit::perMinute($max('tools'))->by('tools:'.VisitorKey::for($request)));
+        RateLimiter::for('pnr', fn (Request $request) => Limit::perMinute($max('pnr'))->by('pnr:'.VisitorKey::for($request)));
+
+        // Anonymous passenger position sharing: per visitor, never shared with cache fills.
+        RateLimiter::for('crowd', fn (Request $request) => Limit::perMinute($max('crowd'))->by('crowd:'.VisitorKey::for($request)));
 
         // Signed-in features: per user, applied after auth:sanctum so the user is resolved.
         RateLimiter::for('user', fn (Request $request) => Limit::perMinute($max('user'))->by('user:'.$request->user()?->getAuthIdentifier()));

@@ -26,6 +26,9 @@ interface RailwayDataProvider
     /** @return list<string> e.g. ['live_status'] */
     public function capabilities(): array;
 
+    /** Attribution and caveats shown with this provider's data, e.g. that it is crowdsourced. */
+    public function sourceNote(): ?string;
+
     /**
      * @throws ProviderException
      */

@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -v \"^\\\\s*$\")",
+      "Bash(npm audit *)",
+      "PowerShell($zip = 'C:\\\\Users\\\\moham\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\d--Railway\\\\65e28ed9-bc1e-415a-8e03-326c11124947\\\\scratchpad\\\\jdk21.zip'; $ProgressPreference = 'SilentlyContinue'; Invoke-WebRequest -Uri 'https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk' -OutFile $zip -UseBasicParsing; $tmp = 'D:\\\\jdk21-extract'; Expand-Archive -Path $zip -DestinationPath $tmp -Force; $inner = Get-ChildItem $tmp -Directory | Select-Object -First 1; Move-Item $inner.FullName 'D:\\\\jdk21'; Remove-Item $tmp -Recurse -Force; Remove-Item $zip -Force; & 'D:\\\\jdk21\\\\bin\\\\java.exe' -version 2>&1)",
+      "Bash(cat \"C:/Users/moham/AppData/Local/Temp/claude/d--Railway/37d90574-fac1-4853-825e-9280ad3ff953/tasks/b3gf8s2nr.output\" | head -5; ls /d/jdk21)",
+      "Read(//d/jdk21/**)"
+    ]
+  }
+}

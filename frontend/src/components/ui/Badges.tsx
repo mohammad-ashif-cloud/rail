@@ -1,7 +1,19 @@
 import type { Freshness, LocationType } from '@/lib/api/types';
 import { FRESHNESS_LABELS, LOCATION_LABELS, formatAge } from '@/lib/format';
 
-export function LocationBadge({ type }: { type: LocationType }) {
+/** `passengers`: the position comes from that many passengers' shared phone GPS, not from a railway provider. */
+export function LocationBadge({ type, passengers }: { type: LocationType; passengers?: number | null }) {
+  if (passengers) {
+    return (
+      <span
+        className="rv-badge"
+        data-type="reported"
+        title={`GPS shared by ${passengers === 1 ? 'a passenger' : `${passengers} passengers`} on this train who chose to share it. Checked against the route and timetable, but not an official report.`}
+      >
+        Passengers&apos; GPS · {passengers}
+      </span>
+    );
+  }
   const { label, description } = LOCATION_LABELS[type];
   return (
     <span className="rv-badge" data-type={type} title={description}>

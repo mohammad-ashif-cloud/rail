@@ -1,0 +1,69 @@
+{
+  "success": true,
+  "data": {
+    "trainNumber": "91000",
+    "trainName": "Test Train 1",
+    "quotaCode": "GN",
+    "generatedAt": "2026-11-02T11:52:03+05:30",
+    "calendar": [
+      {
+        "date": "2026-11-09",
+        "rawDate": "2026-11-09",
+        "status": "GNWL28/RAC87",
+        "statusCode": "RAC",
+        "isAvailable": false,
+        "waitlistNumber": 87
+      },
+      {
+        "date": "2026-11-10",
+        "rawDate": "2026-11-10",
+        "status": "GNWL152/WL73",
+        "statusCode": "WAITLIST",
+        "isAvailable": false,
+        "waitlistNumber": 73,
+        "waitlistType": "GNWL"
+      },
+      {
+        "date": "2026-11-11",
+        "rawDate": "2026-11-11",
+        "status": "GNWL189/WL93",
+        "statusCode": "WAITLIST",
+        "isAvailable": false,
+        "waitlistNumber": 93,
+        "waitlistType": "GNWL"
+      },
+      {
+        "date": "2026-11-12",
+        "rawDate": "2026-11-12",
+        "status": "GNWL212/WL103",
+        "statusCode": "WAITLIST",
+        "isAvailable": false,
+        "waitlistNumber": 103,
+        "waitlistType": "GNWL"
+      },
+      {
+        "date": "2026-11-13",
+        "rawDate": "2026-11-13",
+        "status": "GNWL278/WL160",
+        "statusCode": "WAITLIST",
+        "isAvailable": false,
+        "waitlistNumber": 160,
+        "waitlistType": "GNWL"
+      },
+      {
+        "date": "2026-11-15",
+        "rawDate": "2026-11-15",
+        "status": "REGRET/GNWL272",
+        "statusCode": "REGRET",
+        "isAvailable": false
+      }
+    ],
+    "classCode": "3A"
+  },
+  "meta": {
+    "timestamp": "2026-11-02T11:52:03+05:30",
+    "traceId": "00000000-0000-0000-0000-000000000000",
+    "source": "prs",
+    "executionTime": 210
+  }
+}

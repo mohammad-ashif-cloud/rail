@@ -7,10 +7,10 @@ export const INDIA_CENTER = { lat: 22.6, lng: 80.2 } as const;
  * Default camera. Desktop: India sits right of centre, clear of the left side panel.
  * Narrow screens: India sits in the upper half, clear of the bottom sheet.
  */
-export function homeView(viewportWidth: number): { lat: number; lng: number; distance: number } {
+export function homeView(viewportWidth: number): { lat: number; lng: number; distance: number; zoom: number } {
   return viewportWidth < 768
-    ? { lat: INDIA_CENTER.lat - 11, lng: INDIA_CENTER.lng, distance: 2.6 }
-    : { lat: INDIA_CENTER.lat - 3, lng: INDIA_CENTER.lng - 9, distance: 1.95 };
+    ? { lat: INDIA_CENTER.lat - 11, lng: INDIA_CENTER.lng, distance: 2.6, zoom: 2.9 }
+    : { lat: INDIA_CENTER.lat - 3, lng: INDIA_CENTER.lng - 9, distance: 1.95, zoom: 3.8 };
 }
 
 const DEG = Math.PI / 180;

@@ -47,7 +47,7 @@ export const LOCATION_LABELS: Record<LocationType, { label: string; description:
   reported: { label: 'Reported', description: 'Position received from a verified railway data provider.' },
   estimated: {
     label: 'Estimated',
-    description: 'Calculated by shifting the timetable by the provider-reported delay. Not a GPS position.',
+    description: 'Calculated from the station or delay reported by the provider. Not a GPS position.',
   },
   scheduled: { label: 'Timetable', description: 'Derived from the timetable assuming on-time running. Not live.' },
   unknown: { label: 'Unknown', description: 'No reliable position is available.' },

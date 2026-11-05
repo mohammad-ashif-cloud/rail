@@ -1,0 +1,11 @@
+/* App shell: respects the Android status/navigation bars (edge-to-edge). */
+body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--rv-bg);
+}
+.rv-app-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 0;
+}

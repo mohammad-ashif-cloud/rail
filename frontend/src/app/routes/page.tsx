@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { ArrowLeftRight, Route as RouteIcon } from 'lucide-react';
-import { getTrainsBetween } from '@/lib/api/server';
+import { getCurrentTrainsBetween, getTrainsBetween } from '@/lib/api/server';
+import type { RunDay } from '@/lib/api/types';
 import { describeError } from '@/lib/api/errors';
 import { formatDuration } from '@/lib/format';
 import { Banner } from '@/components/ui/Banner';
@@ -108,6 +109,95 @@ async function Results({ searchParams }: { searchParams: SearchParams }) {
   );
 }
 
+const DAYS: RunDay[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+function RunDays({ days }: { days: RunDay[] | null }) {
+  if (!days || days.length === 0) return <span className="text-faint">—</span>;
+  if (days.length === 7) return <span>Daily</span>;
+  return (
+    <span className="rv-mono" aria-label={`Runs on ${days.join(', ')}`}>
+      {DAYS.map((d) => (
+        <span key={d} className={days.includes(d) ? 'text-body' : 'text-faint'}>
+          {d.charAt(0).toUpperCase()}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** The same search on RailRadar's current timetable: includes newer services and running days. */
+async function CurrentResults({ searchParams }: { searchParams: SearchParams }) {
+  const { from = '', to = '' } = await searchParams;
+  if (!CODE.test(from) || !CODE.test(to) || from.toUpperCase() === to.toUpperCase()) return null;
+
+  let payload;
+  try {
+    payload = await getCurrentTrainsBetween(from.toUpperCase(), to.toUpperCase());
+  } catch {
+    return null;
+  }
+  if (payload.meta.status !== 'ok' || !payload.data) {
+    return payload.meta.status === 'disabled' ? null : <p className="small text-faint mt-4">Current timetable: {payload.meta.message}</p>;
+  }
+  const trains = payload.data.trains;
+
+  return (
+    <section className="mt-5" aria-label="Current timetable">
+      <h2 className="h5 mb-1">Current timetable</h2>
+      <p className="small text-muted-rv mb-3">
+        {payload.meta.notice} {trains.length} {trains.length === 1 ? 'train' : 'trains'}.
+      </p>
+      {trains.length === 0 ? (
+        <StateMessage title="No direct trains in the current timetable" description="No train in the current timetable halts at both stations in this direction." />
+      ) : (
+        <div className="table-responsive">
+          <table className="table rv-table table-hover align-middle">
+            <thead>
+              <tr>
+                <th scope="col">Train</th>
+                <th scope="col" className="text-end">
+                  Departs
+                </th>
+                <th scope="col" className="text-end">
+                  Arrives
+                </th>
+                <th scope="col" className="text-end d-none d-sm-table-cell">
+                  Duration
+                </th>
+                <th scope="col" className="d-none d-md-table-cell">
+                  Runs
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {trains.map((t) => (
+                <tr key={t.number}>
+                  <td>
+                    <span className="rv-mono text-info me-2">{t.number}</span>
+                    <span className="text-body">{t.name}</span>
+                    {t.type && <div className="small text-faint">{t.type}</div>}
+                  </td>
+                  <td className="text-end rv-mono">{t.departs ?? '—'}</td>
+                  <td className="text-end rv-mono">
+                    {t.arrives ?? '—'}
+                    {t.arrival_day !== null && t.departure_day !== null && t.arrival_day > t.departure_day && (
+                      <sup className="text-faint ms-1">+{t.arrival_day - t.departure_day}</sup>
+                    )}
+                  </td>
+                  <td className="text-end d-none d-sm-table-cell">{formatDuration(t.duration_minutes)}</td>
+                  <td className="d-none d-md-table-cell small">
+                    <RunDays days={t.run_days} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 async function RouteForm({ searchParams }: { searchParams: SearchParams }) {
   const { from = '', to = '' } = await searchParams;
   return <RouteFormFields from={from} to={to} />;
@@ -147,6 +237,9 @@ export default function RoutesPage({ searchParams }: { searchParams: SearchParam
       </PageHeader>
       <Suspense fallback={<ListSkeleton />}>
         <Results searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <CurrentResults searchParams={searchParams} />
       </Suspense>
     </div>
   );

@@ -25,11 +25,10 @@ const SOURCES = [
     url: 'https://www.naturalearthdata.com/',
   },
   {
-    name: 'Live railway provider',
+    name: 'Live running data',
     use: 'Reported running status, delays and positions.',
-    license: 'Requires a commercial agreement',
-    note: 'An adapter for the RailRadar API is built but disabled until access and display rights are confirmed. Until then no live positions are shown.',
-    url: 'https://railradar.in/docs',
+    license: 'Third-party service',
+    note: 'Live running status, delays, platforms and passenger tools come from a third-party railway data service that combines crowdsourced and official information. It can lag or contain errors, so every position is labelled reported or estimated.',
   },
 ];
 
@@ -59,6 +58,34 @@ export default function AboutPage() {
                   <span className="small">{LOCATION_LABELS[type].description}</span>
                 </li>
               ))}
+              <li className="d-flex gap-3 align-items-start">
+                <span style={{ minWidth: 96 }}>
+                  <LocationBadge type="reported" passengers={1} />
+                </span>
+                <span className="small">
+                  Position shared by passengers on that train who chose to share their phone&apos;s GPS, with the number of phones. Checked against the
+                  route and timetable, but not an official report.
+                </span>
+              </li>
+            </ul>
+          </section>
+
+          <section className="rv-card mb-4" id="sharing">
+            <h2 className="h5">Sharing your position</h2>
+            <p className="small text-muted-rv">
+              On the On-board page you can choose to share your phone&apos;s position for a journey, so other passengers see where the train is.
+              It is off unless you turn it on, and you can turn it off at any time.
+            </p>
+            <ul className="small text-muted-rv mb-0">
+              <li>Sent only while GPS tracking is on and you have a connection: position, accuracy, speed and time, with the train and date.</li>
+              <li>
+                In the Android app, also the IDs of the mobile network towers your phone sees at that moment (network, area and tower number, nothing
+                about your phone or SIM). We keep only a running average of where each tower is seen from along the line, so later a phone without GPS
+                can be placed approximately. Such a position is always shown as an estimate.
+              </li>
+              <li>No name, account, contacts or IP address is stored. A random code, new each time you turn sharing on, links your points for one journey.</li>
+              <li>Your points are deleted after one hour. Others only see the train&apos;s position, combined from everyone sharing, never your track.</li>
+              <li>A position that does not fit the train&apos;s route or timetable is not used.</li>
             </ul>
           </section>
 
@@ -66,7 +93,7 @@ export default function AboutPage() {
             <h2 className="h5">What we do not claim</h2>
             <ul className="small text-muted-rv mb-0">
               <li>No invented positions, speeds, delays, platform numbers or arrival times.</li>
-              <li>Speed and delay are shown only when a provider reports them.</li>
+              <li>Delay is shown only when a provider reports it. Speed is shown when a provider reports it or passengers&apos; phones measure it.</li>
               <li>Expected arrival is shown only when a reported delay exists; it is the scheduled time plus that delay.</li>
               <li>The open dataset has no running days, so a timetable projection may describe a train that does not run that day.</li>
               <li>Network lines join consecutive timetable points. They follow the route closely but are not surveyed track geometry.</li>
@@ -80,9 +107,13 @@ export default function AboutPage() {
             <ul className="list-unstyled d-flex flex-column gap-3 mb-0">
               {SOURCES.map((s) => (
                 <li key={s.name}>
-                  <a href={s.url} target="_blank" rel="noopener noreferrer" className="fw-semibold">
-                    {s.name}
-                  </a>
+                  {'url' in s && s.url ? (
+                    <a href={s.url} target="_blank" rel="noopener noreferrer" className="fw-semibold">
+                      {s.name}
+                    </a>
+                  ) : (
+                    <span className="fw-semibold">{s.name}</span>
+                  )}
                   <div className="small">{s.use}</div>
                   <div className="small text-faint">
                     {s.license}. {s.note}

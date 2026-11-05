@@ -1,0 +1,61 @@
+{
+  "success": true,
+  "data": [
+    {
+      "code": "TAAA",
+      "name": "Test Place 1",
+      "city": null,
+      "popularity": 387,
+      "isActive": true,
+      "lat": 20.64177,
+      "lng": 75.22027,
+      "haltCount": 387
+    },
+    {
+      "code": "TAAB",
+      "name": "Test Place 2",
+      "city": null,
+      "popularity": 297,
+      "isActive": true,
+      "lat": 20.66126,
+      "lng": 75.22771,
+      "haltCount": 297
+    },
+    {
+      "code": "TAAC",
+      "name": "Test Place 3",
+      "city": null,
+      "popularity": 133,
+      "isActive": true,
+      "lat": 20.61209,
+      "lng": 75.11548,
+      "haltCount": 133
+    },
+    {
+      "code": "TAAD",
+      "name": "Test Place 4",
+      "city": null,
+      "popularity": 98,
+      "isActive": true,
+      "lat": 20.67319,
+      "lng": 75.29223,
+      "haltCount": 98
+    },
+    {
+      "code": "TAAE",
+      "name": "Test Place 5",
+      "city": null,
+      "popularity": 89,
+      "isActive": true,
+      "lat": 20.66315,
+      "lng": 75.18505,
+      "haltCount": 89
+    }
+  ],
+  "meta": {
+    "timestamp": "2026-11-02T11:51:06+05:30",
+    "traceId": "00000000-0000-0000-0000-000000000000",
+    "source": "database",
+    "executionTime": 1
+  }
+}

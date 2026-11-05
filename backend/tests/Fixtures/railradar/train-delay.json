@@ -1,0 +1,112 @@
+{
+  "success": true,
+  "data": {
+    "trainNumber": "91000",
+    "trainName": "Test Train 1",
+    "source": {
+      "code": "TAAA",
+      "name": "Test Place 2"
+    },
+    "destination": {
+      "code": "TAAB",
+      "name": "Test Place 3"
+    },
+    "sourceStation": {
+      "code": "TAAA",
+      "name": "Test Place 2"
+    },
+    "destinationStation": {
+      "code": "TAAB",
+      "name": "Test Place 3"
+    },
+    "summary": {
+      "averageArrivalDelayMinutes": 33,
+      "averageDepartureDelayMinutes": 37,
+      "punctualityPercentage": 14.3,
+      "maxDelayStation": {
+        "stationCode": "TAAC",
+        "stationName": "Test Place 4",
+        "delayMinutes": 53
+      }
+    },
+    "route": [
+      {
+        "sequence": 1,
+        "stationCode": "TAAA",
+        "stationName": "Test Place 2",
+        "day": 1,
+        "delayArrival": 0,
+        "delayDeparture": 7,
+        "arrivalDelayMinutes": 0,
+        "departureDelayMinutes": 7,
+        "scheduledDeparture": "08:10"
+      },
+      {
+        "sequence": 2,
+        "stationCode": "TAAD",
+        "stationName": "Test Place 5",
+        "day": 1,
+        "delayArrival": 3,
+        "delayDeparture": 12,
+        "arrivalDelayMinutes": 3,
+        "departureDelayMinutes": 12,
+        "scheduledArrival": "08:37",
+        "scheduledDeparture": "08:39"
+      },
+      {
+        "sequence": 3,
+        "stationCode": "TAAE",
+        "stationName": "Test Place 6",
+        "day": 1,
+        "delayArrival": 25,
+        "delayDeparture": 29,
+        "arrivalDelayMinutes": 25,
+        "departureDelayMinutes": 29,
+        "scheduledArrival": "09:40",
+        "scheduledDeparture": "09:42"
+      },
+      {
+        "sequence": 4,
+        "stationCode": "TAAF",
+        "stationName": "Test Place 7",
+        "day": 1,
+        "delayArrival": 17,
+        "delayDeparture": 26,
+        "arrivalDelayMinutes": 17,
+        "departureDelayMinutes": 26,
+        "scheduledArrival": "10:50",
+        "scheduledDeparture": "10:52"
+      },
+      {
+        "sequence": 5,
+        "stationCode": "TAAG",
+        "stationName": "Test Place 8",
+        "day": 1,
+        "delayArrival": 34,
+        "delayDeparture": 47,
+        "arrivalDelayMinutes": 34,
+        "departureDelayMinutes": 47,
+        "scheduledArrival": "14:10",
+        "scheduledDeparture": "14:15"
+      },
+      {
+        "sequence": 6,
+        "stationCode": "TAAH",
+        "stationName": "Test Place 9",
+        "day": 1,
+        "delayArrival": 30,
+        "delayDeparture": 40,
+        "arrivalDelayMinutes": 30,
+        "departureDelayMinutes": 40,
+        "scheduledArrival": "16:55",
+        "scheduledDeparture": "17:00"
+      }
+    ]
+  },
+  "meta": {
+    "timestamp": "2026-11-02T11:51:02+05:30",
+    "traceId": "00000000-0000-0000-0000-000000000000",
+    "source": "external",
+    "executionTime": 6
+  }
+}

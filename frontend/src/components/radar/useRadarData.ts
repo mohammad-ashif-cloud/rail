@@ -12,7 +12,8 @@ type Load<T> = { data: T | null; error: string | null; loading: boolean };
 
 const initial = { data: null, error: null, loading: true };
 
-export function useRadarData(trainType: string) {
+/** Radar data. Category filtering happens client-side so counts and the map always match the same response. */
+export function useRadarData() {
   const [outlines, setOutlines] = useState<{ land: OutlineData | null; india: OutlineData | null }>({ land: null, india: null });
   const [network, setNetwork] = useState<Load<RadarNetwork>>(initial);
   const [overview, setOverview] = useState<Load<RadarOverview>>(initial);
@@ -43,14 +44,14 @@ export function useRadarData(trainType: string) {
   const loadTrains = useCallback(
     async (signal?: AbortSignal) => {
       try {
-        const r = await api.get<RadarTrainsResponse>('/radar/trains', { params: { type: trainType || undefined }, signal });
+        const r = await api.get<RadarTrainsResponse>('/radar/trains', { signal });
         setTrains({ data: r.data, error: null, loading: false });
         setRefreshedAt(new Date());
       } catch (e) {
         if (!signal?.aborted) setTrains((prev) => ({ data: prev.data, error: describeError(e), loading: false }));
       }
     },
-    [trainType],
+    [],
   );
 
   useEffect(() => {

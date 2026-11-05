@@ -1,0 +1,730 @@
+{
+  "success": true,
+  "data": {
+    "trainNumber": "91000",
+    "trainName": "Test Train 1",
+    "sourceStation": {
+      "code": "TAAA",
+      "name": "Test Place 2"
+    },
+    "destinationStation": {
+      "code": "TAAB",
+      "name": "Test Place 3"
+    },
+    "totalCoaches": 23,
+    "coachPosition": "ENG-LPR-A5-A4-A3-A2-A1-AE1-H1-PC-B11-B10-B9-B8-B7-B6-B5-B4-B3-B2-B1-LPR-VP",
+    "rake": [
+      {
+        "position": 1,
+        "code": "ENG",
+        "classType": "LOCO",
+        "className": "Test Place 4",
+        "category": "loco",
+        "totalBerths": 0,
+        "hasSeats": false
+      },
+      {
+        "position": 2,
+        "code": "LPR",
+        "classType": "EOG",
+        "className": "Test Place 5",
+        "category": "slrd",
+        "totalBerths": 0,
+        "hasSeats": false
+      },
+      {
+        "position": 3,
+        "code": "A5",
+        "classType": "2A",
+        "className": "Test Place 6",
+        "category": "2a",
+        "totalBerths": 54,
+        "hasSeats": true
+      },
+      {
+        "position": 4,
+        "code": "A4",
+        "classType": "2A",
+        "className": "Test Place 6",
+        "category": "2a",
+        "totalBerths": 54,
+        "hasSeats": true
+      }
+    ],
+    "summary": {
+      "LOCO": 1,
+      "EOG": 2,
+      "2A": 6,
+      "1A": 1,
+      "PC": 1,
+      "3A": 11,
+      "SLRD": 1
+    },
+    "legs": [
+      {
+        "legIndex": 0,
+        "fromStation": "TAAA",
+        "toStation": "TAAB",
+        "fromStationName": "Test Place 2",
+        "toStationName": "Test Place 3",
+        "isReversed": false,
+        "coaches": [
+          {
+            "position": 1,
+            "code": "ENG",
+            "classType": "LOCO",
+            "className": "Test Place 4",
+            "category": "loco",
+            "totalBerths": 0,
+            "hasSeats": false
+          },
+          {
+            "position": 2,
+            "code": "LPR",
+            "classType": "EOG",
+            "className": "Test Place 5",
+            "category": "slrd",
+            "totalBerths": 0,
+            "hasSeats": false
+          },
+          {
+            "position": 3,
+            "code": "A5",
+            "classType": "2A",
+            "className": "Test Place 6",
+            "category": "2a",
+            "totalBerths": 54,
+            "hasSeats": true
+          },
+          {
+            "position": 4,
+            "code": "A4",
+            "classType": "2A",
+            "className": "Test Place 6",
+            "category": "2a",
+            "totalBerths": 54,
+            "hasSeats": true
+          }
+        ],
+        "formation": "ENG-LPR-A5-A4-A3-A2-A1-AE1-H1-PC-B11-B10-B9-B8-B7-B6-B5-B4-B3-B2-B1-LPR-VP"
+      }
+    ],
+    "stationVariations": {
+      "reversals": [],
+      "stops": {
+        "TAAA": {
+          "stationCode": "TAAA",
+          "stationName": "Test Place 2",
+          "platform": "3",
+          "reversal": false,
+          "formation": "ENG-LPR-A5-A4-A3-A2-A1-AE1-H1-PC-B11-B10-B9-B8-B7-B6-B5-B4-B3-B2-B1-LPR-VP",
+          "coaches": [
+            {
+              "position": 1,
+              "code": "ENG",
+              "classType": "LOCO",
+              "className": "Test Place 4",
+              "category": "loco",
+              "totalBerths": 0,
+              "hasSeats": false
+            },
+            {
+              "position": 2,
+              "code": "LPR",
+              "classType": "EOG",
+              "className": "Test Place 5",
+              "category": "slrd",
+              "totalBerths": 0,
+              "hasSeats": false
+            },
+            {
+              "position": 3,
+              "code": "A5",
+              "classType": "2A",
+              "className": "Test Place 6",
+              "category": "2a",
+              "totalBerths": 54,
+              "hasSeats": true
+            },
+            {
+              "position": 4,
+              "code": "A4",
+              "classType": "2A",
+              "className": "Test Place 6",
+              "category": "2a",
+              "totalBerths": 54,
+              "hasSeats": true
+            }
+          ]
+        },
+        "TAAE": {
+          "stationCode": "TAAE",
+          "stationName": "Test Place 7",
+          "platform": null,
+          "reversal": false,
+          "formation": "ENG-LPR-A5-A4-A3-A2-A1-AE1-H1-PC-B11-B10-B9-B8-B7-B6-B5-B4-B3-B2-B1-LPR-VP",
+          "coaches": [
+            {
+              "position": 1,
+              "code": "ENG",
+              "classType": "LOCO",
+              "className": "Test Place 4",
+              "category": "loco",
+              "totalBerths": 0,
+              "hasSeats": false
+            },
+            {
+              "position": 2,
+              "code": "LPR",
+              "classType": "EOG",
+              "className": "Test Place 5",
+              "category": "slrd",
+              "totalBerths": 0,
+              "hasSeats": false
+            },
+            {
+              "position": 3,
+              "code": "A5",
+              "classType": "2A",
+              "className": "Test Place 6",
+              "category": "2a",
+              "totalBerths": 54,
+              "hasSeats": true
+            },
+            {
+              "position": 4,
+              "code": "A4",
+              "classType": "2A",
+              "className": "Test Place 6",
+              "category": "2a",
+              "totalBerths": 54,
+              "hasSeats": true
+            }
+          ]
+        },
+        "TAAF": {
+          "stationCode": "TAAF",
+          "stationName": "Test Place 8",
+          "platform": null,
+          "reversal": false,
+          "formation": "ENG-LPR-A5-A4-A3-A2-A1-AE1-H1-PC-B11-B10-B9-B8-B7-B6-B5-B4-B3-B2-B1-LPR-VP",
+          "coaches": [
+            {
+              "position": 1,
+              "code": "ENG",
+              "classType": "LOCO",
+              "className": "Test Place 4",
+              "category": "loco",
+              "totalBerths": 0,
+              "hasSeats": false
+            },
+            {
+              "position": 2,
+              "code": "LPR",
+              "classType": "EOG",
+              "className": "Test Place 5",
+              "category": "slrd",
+              "totalBerths": 0,
+              "hasSeats": false
+            },
+            {
+              "position": 3,
+              "code": "A5",
+              "classType": "2A",
+              "className": "Test Place 6",
+              "category": "2a",
+              "totalBerths": 54,
+              "hasSeats": true
+            },
+            {
+              "position": 4,
+              "code": "A4",
+              "classType": "2A",
+              "className": "Test Place 6",
+              "category": "2a",
+              "totalBerths": 54,
+              "hasSeats": true
+            }
+          ]
+        },
+        "TAAG": {
+          "stationCode": "TAAG",
+          "stationName": "Test Place 9",
+          "platform": null,
+          "reversal": false,
+          "formation": "ENG-LPR-A5-A4-A3-A2-A1-AE1-H1-PC-B11-B10-B9-B8-B7-B6-B5-B4-B3-B2-B1-LPR-VP",
+          "coaches": [
+            {
+              "position": 1,
+              "code": "ENG",
+              "classType": "LOCO",
+              "className": "Test Place 4",
+              "category": "loco",
+              "totalBerths": 0,
+              "hasSeats": false
+            },
+            {
+              "position": 2,
+              "code": "LPR",
+              "classType": "EOG",
+              "className": "Test Place 5",
+              "category": "slrd",
+              "totalBerths": 0,
+              "hasSeats": false
+            },
+            {
+              "position": 3,
+              "code": "A5",
+              "classType": "2A",
+              "className": "Test Place 6",
+              "category": "2a",
+              "totalBerths": 54,
+              "hasSeats": true
+            },
+            {
+              "position": 4,
+              "code": "A4",
+              "classType": "2A",
+              "className": "Test Place 6",
+              "category": "2a",
+              "totalBerths": 54,
+              "hasSeats": true
+            }
+          ]
+        }
+      }
+    },
+    "blueprints": {
+      "2A": {
+        "classCode": "2A",
+        "className": "Test Place 10",
+        "totalBerths": 54,
+        "hasSeats": true,
+        "cabins": [
+          {
+            "cabinNumber": 1,
+            "main": [
+              {
+                "number": 1,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 2,
+                "type": "UB",
+                "name": "Test Place 12"
+              },
+              {
+                "number": 3,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 4,
+                "type": "UB",
+                "name": "Test Place 12"
+              }
+            ],
+            "side": [
+              {
+                "number": 5,
+                "type": "SL",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 6,
+                "type": "SU",
+                "name": "Test Place 14"
+              }
+            ]
+          },
+          {
+            "cabinNumber": 2,
+            "main": [
+              {
+                "number": 7,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 8,
+                "type": "UB",
+                "name": "Test Place 12"
+              },
+              {
+                "number": 9,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 10,
+                "type": "UB",
+                "name": "Test Place 12"
+              }
+            ],
+            "side": [
+              {
+                "number": 11,
+                "type": "SL",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 12,
+                "type": "SU",
+                "name": "Test Place 14"
+              }
+            ]
+          },
+          {
+            "cabinNumber": 3,
+            "main": [
+              {
+                "number": 13,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 14,
+                "type": "UB",
+                "name": "Test Place 12"
+              },
+              {
+                "number": 15,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 16,
+                "type": "UB",
+                "name": "Test Place 12"
+              }
+            ],
+            "side": [
+              {
+                "number": 17,
+                "type": "SL",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 18,
+                "type": "SU",
+                "name": "Test Place 14"
+              }
+            ]
+          },
+          {
+            "cabinNumber": 4,
+            "main": [
+              {
+                "number": 19,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 20,
+                "type": "UB",
+                "name": "Test Place 12"
+              },
+              {
+                "number": 21,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 22,
+                "type": "UB",
+                "name": "Test Place 12"
+              }
+            ],
+            "side": [
+              {
+                "number": 23,
+                "type": "SL",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 24,
+                "type": "SU",
+                "name": "Test Place 14"
+              }
+            ]
+          }
+        ]
+      },
+      "1A": {
+        "classCode": "1A",
+        "className": "Test Place 15",
+        "totalBerths": 24,
+        "hasSeats": true,
+        "cabins": [
+          {
+            "cabinNumber": 1,
+            "main": [
+              {
+                "number": 1,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 2,
+                "type": "UB",
+                "name": "Test Place 12"
+              },
+              {
+                "number": 3,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 4,
+                "type": "UB",
+                "name": "Test Place 12"
+              }
+            ],
+            "side": []
+          },
+          {
+            "cabinNumber": 2,
+            "main": [
+              {
+                "number": 5,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 6,
+                "type": "UB",
+                "name": "Test Place 12"
+              },
+              {
+                "number": 7,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 8,
+                "type": "UB",
+                "name": "Test Place 12"
+              }
+            ],
+            "side": []
+          },
+          {
+            "cabinNumber": 3,
+            "main": [
+              {
+                "number": 9,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 10,
+                "type": "UB",
+                "name": "Test Place 12"
+              },
+              {
+                "number": 11,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 12,
+                "type": "UB",
+                "name": "Test Place 12"
+              }
+            ],
+            "side": []
+          },
+          {
+            "cabinNumber": 4,
+            "main": [
+              {
+                "number": 13,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 14,
+                "type": "UB",
+                "name": "Test Place 12"
+              },
+              {
+                "number": 15,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 16,
+                "type": "UB",
+                "name": "Test Place 12"
+              }
+            ],
+            "side": []
+          }
+        ]
+      },
+      "3A": {
+        "classCode": "3A",
+        "className": "Test Place 16",
+        "totalBerths": 72,
+        "hasSeats": true,
+        "cabins": [
+          {
+            "cabinNumber": 1,
+            "main": [
+              {
+                "number": 1,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 2,
+                "type": "MB",
+                "name": "Test Place 17"
+              },
+              {
+                "number": 3,
+                "type": "UB",
+                "name": "Test Place 12"
+              },
+              {
+                "number": 4,
+                "type": "LB",
+                "name": "Test Place 11"
+              }
+            ],
+            "side": [
+              {
+                "number": 7,
+                "type": "SL",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 8,
+                "type": "SU",
+                "name": "Test Place 14"
+              }
+            ]
+          },
+          {
+            "cabinNumber": 2,
+            "main": [
+              {
+                "number": 9,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 10,
+                "type": "MB",
+                "name": "Test Place 17"
+              },
+              {
+                "number": 11,
+                "type": "UB",
+                "name": "Test Place 12"
+              },
+              {
+                "number": 12,
+                "type": "LB",
+                "name": "Test Place 11"
+              }
+            ],
+            "side": [
+              {
+                "number": 15,
+                "type": "SL",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 16,
+                "type": "SU",
+                "name": "Test Place 14"
+              }
+            ]
+          },
+          {
+            "cabinNumber": 3,
+            "main": [
+              {
+                "number": 17,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 18,
+                "type": "MB",
+                "name": "Test Place 17"
+              },
+              {
+                "number": 19,
+                "type": "UB",
+                "name": "Test Place 12"
+              },
+              {
+                "number": 20,
+                "type": "LB",
+                "name": "Test Place 11"
+              }
+            ],
+            "side": [
+              {
+                "number": 23,
+                "type": "SL",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 24,
+                "type": "SU",
+                "name": "Test Place 14"
+              }
+            ]
+          },
+          {
+            "cabinNumber": 4,
+            "main": [
+              {
+                "number": 25,
+                "type": "LB",
+                "name": "Test Place 11"
+              },
+              {
+                "number": 26,
+                "type": "MB",
+                "name": "Test Place 17"
+              },
+              {
+                "number": 27,
+                "type": "UB",
+                "name": "Test Place 12"
+              },
+              {
+                "number": 28,
+                "type": "LB",
+                "name": "Test Place 11"
+              }
+            ],
+            "side": [
+              {
+                "number": 31,
+                "type": "SL",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 32,
+                "type": "SU",
+                "name": "Test Place 14"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "meta": {
+    "timestamp": "2026-11-02T11:52:05+05:30",
+    "traceId": "00000000-0000-0000-0000-000000000000",
+    "source": "database",
+    "executionTime": 5
+  }
+}

@@ -1,6 +1,6 @@
 # RailVerse 3D — Development Roadmap
 
-Last updated: 2026-10-31
+Last updated: 2026-11-01
 
 ## Guiding constraints
 
@@ -32,8 +32,8 @@ Decisions (detailed in `railway-data-providers.md`):
 1. **Reference data**: the [datameet/railways](https://github.com/datameet/railways) dataset
    (CC0, collected ≈2016). Imported by an artisan command, never committed. Labelled
    "historical open dataset" everywhere it appears.
-2. **Live data**: `RailRadarProvider` adapter implemented, **disabled** until an API key and
-   commercial terms are confirmed.
+2. **Live data**: RailRadar (Developer plan). Adapter mapped to the real response and tested; enabled in
+   development, **disabled in production** until display/redistribution terms are confirmed.
 3. **Timetable projection**: positions derived from timetable data are classified `scheduled`
    and never shown as live.
 4. **Demo provider**: local development only, banner-labelled, never active in production.
@@ -68,8 +68,92 @@ Decisions (detailed in `railway-data-providers.md`):
   one bucket (production-readiness-report.md §7.5). On the VPS, confirm that real visitor IPs reach nginx and run
   `infra/scripts/verify-rate-limits.sh`.
 
-- Obtain RailRadar (or other) API key, verify response schema with a real payload, then enable.
+### RailRadar integration (provider chosen 2026-11-01; RailKit evaluated and rejected)
+
+Developer plan active from 2026-11-01 (30,000 requests/month, 30/min, confirmed by the API's rate-limit headers).
+Details in `railway-data-providers.md` (RailRadar).
+
+Done 2026-11-01:
+
+- Key hygiene: the example env files hold no key; the real key is only in `backend/.env`.
+- `RailRadarProvider::map()` matches the real response (checked with one call on a running train, 12626): hyphenated
+  statuses, `currentLocation`, `nextHalt`, `delayMinutes`, `distanceFromOriginKm`, route km markers. **The paid plan
+  also returns no coordinates.**
+- Classification: `trackingMode: none` / not started = prediction, not stored (except cancellations); `predicted`
+  stops are ignored; tracked trains get an `estimated` position interpolated by distance between stations we have
+  coordinates for; every RailRadar status carries a crowdsourced-data note.
+- Quota protection: 4 min cache, daily budget (900) with fallback to timetable, sync every 15 min only for trains that
+  may be running today and within half the budget, 429/quota back-off.
+- Tests: fixture mapping, classification, at-station, budget, 429 and quota pauses, interpolation, sync filtering
+  (backend 80 tests).
+
+Still open:
+
+1. **Before going public:** read `railradar.in/terms` for public display and redistribution rights. Since
+   2026-11-05 the website and app do not name the provider to users (owner decision): pages show the kind of data
+   (reported / estimated / timetable / DEMO) and neutral notices. If the terms require attribution, it has to be
+   added back. Provider keys (`railradar`) remain in API payloads as internal identifiers. Only then set `RAILRADAR_ENABLED=true` in production.
+2. Update the readiness report and the About page (it still says the adapter is disabled) when enabling.
+3. Journeys that started yesterday (multi-day trains) are only fetched on demand, not by `tracking:sync`.
+4. Plan: move to **Growth** (₹2,999; 100,000/month) when usage regularly passes about 1,000 calls/day. Renewal is
+   manual every month; an expired plan drops to the free 100/month (the adapter then pauses on 429).
 - Verify running days per train (absent from the open dataset) via a licensed source.
 - Replace straight-line station connections with real track geometry when a licensed source exists.
 - Add Laravel Reverb for push updates once a live provider is active (polling is used until then).
 - Alert delivery channels (email / web push) beyond in-app notifications.
+
+### On-board offline tracking (planned 2026-11-05)
+
+Goal: a passenger can follow their own journey with no mobile data. The phone's GPS works offline; the route,
+timetable and last provider status are downloaded before the trip and everything is computed on the device.
+
+Data rules: the phone's GPS fix is the user's own position (`reported`, provider `device-gps`) and is labelled
+"Your phone's GPS", never "train live status". Anything derived from it (time to the next halt) is a labelled
+estimate, never `expected_arrival`. Without a fix, the timetable fallback is labelled `scheduled`.
+
+- [x] **Phase 1 — PWA + offline journey pack + on-device GPS tracking** (done 2026-11-05 except offline map tiles)
+  - Code: `src/lib/onboard/` (route maths, pack, IndexedDB), `components/onboard/`, `app/onboard`, `public/sw.js`.
+    The service worker is registered in production builds only (`NEXT_PUBLIC_ENABLE_SW=true` to try it in dev) and
+    caches only `/onboard` and static assets; railway data pages are never served from cache.
+  - Known limits: GPS only while the page is visible (screen wake lock helps); the On-board page has no map yet.
+  - [x] Web app manifest and icons (installable app)
+  - [x] Service worker: app shell, static assets, offline fallback page
+  - [x] "Save for offline" on the train page: stops, route line (track geometry when available), last status → IndexedDB
+  - [x] `/onboard` page that works offline: saved journeys, GPS tracking, snap to the route, previous/next halt,
+        km to next halt, speed, timetable fallback, screen wake lock
+  - [x] Permissions-Policy allows geolocation for our own origin
+  - [ ] Offline route map tiles (PMTiles extract along the route; ties in with self-hosting tiles)
+- [x] **Phase 2 — alerts** (done 2026-11-05 except platform change)
+  - [x] Destination alarm on /onboard, offline: rings N km before the stop by the phone's GPS; timetable backup
+        (N min before the scheduled arrival) only when there has been no GPS fix for 5 minutes. Sound, vibration and
+        a system notification; the ring state is saved in the journey pack. Code: `lib/onboard/alarm.ts`,
+        `components/onboard/DestinationAlarmCard.tsx`.
+  - [x] Web push for alerts (VAPID, `minishlink/web-push`): delay, approaching station and the new provider-reported
+        **cancellation** alert. Toggle and test button on My trains. Verified end to end with a real Chrome/FCM
+        subscription. See api.md "User features"; keys via `php artisan push:vapid-keys`.
+  - [ ] Platform change alert: needs a per-journey platform observed by a provider. The platform we have comes from
+        RailRadar's timetable (`/trains/{n}/schedule`), not a live observation, so a "change" can't be detected
+        honestly yet.
+  - Native Windows only: PHP's OpenSSL needs `OPENSSL_CONF=D:\php84\bin\extras\ssl\openssl.cnf` to create EC keys
+    (key generation and sending). The Docker backend is unaffected.
+- [ ] **Phase 3 — native Android wrapper (Capacitor)** with a foreground service for background GPS and alarms
+  - [x] Capacitor 8 app in `frontend/mobile/` (bundled On-board screens, not `server.url`: see docs/android-app.md)
+  - [x] Background GPS via a foreground location service; alarm notifications on a high-importance channel
+  - [x] "Add a journey" in the app; native HTTP; debug-only cleartext to the development PC; icons
+  - [x] `.\rv.cmd android-apk` / `android-install` (portable JDK 21 at `D:\jdk21`)
+  - [x] Emulator test (2026-11-05): background GPS, screen-off alarm, offline cold start; see docs/android-app.md
+  - [x] On-board station list: optional "stations passed without stopping" toggle and "Passing X (no stop)"
+  - [ ] Real phone test (long journey, battery optimisation on Xiaomi/Samsung/Oppo/Vivo)
+  - [ ] Release: application id confirmation, keystore, Play listing and background-location declaration
+- [x] **Phase 4 — crowdsourced positions (opt-in)** (2026-11-05; docs/crowd-positions.md)
+  - [x] Anyone, anonymously; per-journey opt-in switch with disclosure; HMAC'd random token; no IP/account stored
+  - [x] Checks: route, timetable (not >60 min early), accuracy, freshness, per-phone speed and rate, mock locations
+  - [x] Median of phones in the last 5 min; shown as `reported` with `basis: passengers` and the phone count
+  - [x] Raw points deleted after 1 hour; About page "Sharing your position"
+  - [ ] Nearby trains: use passenger positions too (currently live status and radar only)
+  - [ ] Privacy policy page / legal review before launch (location is personal data under India's DPDP Act)
+- [ ] Open question: RailRadar terms for storing track geometry / status on the device (OSM geometry with ODbL
+      attribution as the fallback)
+
+Other ideas from the same review: share-my-journey link, Hindi/regional languages and an accessibility pass,
+punctuality history charts, fuzzy search with renamed stations, journey planner with connections.
