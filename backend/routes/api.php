@@ -78,6 +78,8 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::middleware(['auth:sanctum', 'throttle:user'])->group(function () {
             Route::post('logout', 'logout');
             Route::get('me', 'me');
+            // Password re-check, so the login limit applies too.
+            Route::post('delete-account', 'deleteAccount')->middleware('throttle:auth');
         });
     });
 

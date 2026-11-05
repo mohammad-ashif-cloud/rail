@@ -92,6 +92,8 @@ return [
         'cooldown_minutes' => 180,
         // A cancellation is notified once per day at most (a journey can be re-recorded while it stays cancelled).
         'cancellation_cooldown_minutes' => 1440,
+        // In-app notifications (the user's alert history) are deleted after this many days (privacy policy).
+        'notification_retention_days' => 90,
     ],
 
     /*

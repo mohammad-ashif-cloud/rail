@@ -8,6 +8,7 @@ use App\Http\Requests\Api\V1\RegisterRequest;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
@@ -40,6 +41,30 @@ class AuthController extends Controller
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()?->delete();
+
+        return response()->json(null, 204);
+    }
+
+    /**
+     * Deletes the account and everything linked to it (DPDP right to erasure; docs/privacy-policy-draft.md). The password
+     * is asked again so a borrowed, signed-in browser cannot do it. Saved trains, alerts and push subscriptions go with
+     * the user (foreign keys cascade); notifications and tokens are polymorphic, so they are deleted here.
+     */
+    public function deleteAccount(Request $request): JsonResponse
+    {
+        $request->validate(['password' => ['required', 'string']]);
+        /** @var User $user */
+        $user = $request->user();
+        if (! Hash::check($request->input('password'), $user->password)) {
+            throw ValidationException::withMessages(['password' => 'The password is incorrect.']);
+        }
+
+        DB::transaction(function () use ($user) {
+            $user->notifications()->delete();
+            $user->tokens()->delete();
+            DB::table('password_reset_tokens')->where('email', $user->email)->delete();
+            $user->delete();
+        });
 
         return response()->json(null, 204);
     }

@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\BuildsRailwayFixtures;
 use Tests\TestCase;
@@ -35,6 +37,56 @@ class AuthAndUserFeaturesTest extends TestCase
         $this->withToken($token)->postJson('/api/v1/auth/logout')->assertNoContent();
         $this->app['auth']->forgetGuards();
         $this->withToken($token)->getJson('/api/v1/auth/me')->assertUnauthorized()->assertJsonPath('error.code', 'unauthenticated');
+    }
+
+    public function test_deleting_the_account_erases_everything_linked_to_it(): void
+    {
+        $this->makeLine('90001');
+        $token = $this->postJson('/api/v1/auth/register', ['name' => 'Test User', 'email' => 'test@example.test', 'password' => 'correct-horse-42'])
+            ->json('data.token');
+        $other = User::factory()->create();
+        $this->withToken($token)->postJson('/api/v1/me/saved-trains', ['train_number' => '90001'])->assertCreated();
+        $this->withToken($token)->postJson('/api/v1/me/alerts', ['train_number' => '90001', 'alert_type' => 'cancelled'])->assertCreated();
+        $this->withToken($token)->postJson('/api/v1/me/push-subscriptions', [
+            'endpoint' => 'https://push.example.test/send/abc', 'keys' => ['p256dh' => 'BTestKey', 'auth' => 'TestAuth'], 'content_encoding' => 'aes128gcm',
+        ])->assertSuccessful();
+        $user = User::query()->where('email', 'test@example.test')->sole();
+        foreach ([$user, $other] as $owner) {
+            $owner->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'test', 'data' => ['message' => 'Test']]);
+        }
+        DB::table('password_reset_tokens')->insert(['email' => 'test@example.test', 'token' => 'test', 'created_at' => now()]);
+
+        $this->withToken($token)->postJson('/api/v1/auth/delete-account', [])->assertStatus(422);
+        $this->withToken($token)->postJson('/api/v1/auth/delete-account', ['password' => 'wrong-password-1'])
+            ->assertStatus(422)
+            ->assertJsonStructure(['error' => ['details' => ['password']]]);
+        $this->assertModelExists($user);
+
+        $this->withToken($token)->postJson('/api/v1/auth/delete-account', ['password' => 'correct-horse-42'])->assertNoContent();
+
+        $this->assertModelMissing($user);
+        foreach (['saved_trains', 'alerts', 'push_subscriptions', 'personal_access_tokens', 'password_reset_tokens'] as $table) {
+            $this->assertSame(0, DB::table($table)->count(), $table);
+        }
+        $this->assertSame(0, DB::table('notifications')->where('notifiable_id', $user->id)->count());
+        // Other users keep their data.
+        $this->assertSame(1, $other->notifications()->count());
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)->getJson('/api/v1/auth/me')->assertUnauthorized();
+    }
+
+    public function test_old_notifications_are_pruned_daily(): void
+    {
+        $user = User::factory()->create();
+        $notify = fn (string $age) => $user->notifications()->create([
+            'id' => (string) Str::uuid(), 'type' => 'test', 'data' => ['message' => 'Test'], 'created_at' => now()->sub($age),
+        ]);
+        $notify('91 days');
+        $recent = $notify('89 days');
+
+        $this->artisan('schedule:test', ['--name' => 'railverse:prune'])->assertSuccessful();
+
+        $this->assertSame([$recent->id], $user->notifications()->pluck('id')->all());
     }
 
     public function test_login_is_rate_limited(): void
