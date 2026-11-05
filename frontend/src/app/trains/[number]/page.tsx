@@ -4,9 +4,9 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { ArrowRight, Clock3, Gauge, Ruler } from 'lucide-react';
 import { getTrain, getTrainRoute } from '@/lib/api/server';
+import type { TrainStop } from '@/lib/api/types';
 import { formatDuration } from '@/lib/format';
 import { JourneyTracker } from '@/components/trains/JourneyTracker';
-import { RouteMap } from '@/components/trains/RouteMap';
 import { SaveTrainButton } from '@/components/trains/SaveTrainButton';
 import { Banner } from '@/components/ui/Banner';
 import { ListSkeleton, Skeleton } from '@/components/ui/Skeleton';
@@ -34,7 +34,10 @@ async function TrainDetail({ params }: { params: Params }) {
   if (!route) notFound();
   const { train, stops } = route;
   const halts = stops.filter((s) => s.is_halt).length;
-  const maxDay = Math.max(1, ...stops.map((s) => s.day));
+  const current = route.timetable?.source === 'railradar';
+  // With the current timetable, distance and duration come from its stops (the train record is from 2016).
+  const distanceKm = current ? (stops[stops.length - 1]?.distance_km ?? null) : train.distance_km;
+  const durationMinutes = current ? journeyMinutes(stops) : train.duration_minutes;
 
   // TrainTrip is a valid schema.org type; values come straight from the timetable data.
   const jsonLd = {
@@ -72,14 +75,14 @@ async function TrainDetail({ params }: { params: Params }) {
         </div>
         <div className="d-flex flex-wrap gap-2 mt-3">
           {train.train_type && <span className="rv-chip">{train.train_type}</span>}
-          {train.distance_km && (
+          {distanceKm && (
             <span className="rv-chip">
-              <Ruler size={13} aria-hidden /> {train.distance_km} km
+              <Ruler size={13} aria-hidden /> {Math.round(distanceKm)} km
             </span>
           )}
-          {train.duration_minutes && (
+          {durationMinutes && (
             <span className="rv-chip">
-              <Clock3 size={13} aria-hidden /> {formatDuration(train.duration_minutes)}
+              <Clock3 size={13} aria-hidden /> {formatDuration(durationMinutes)}
             </span>
           )}
           <span className="rv-chip">
@@ -93,30 +96,44 @@ async function TrainDetail({ params }: { params: Params }) {
         </div>
       </header>
 
-      <div className="row g-4">
-        <div className="col-lg-7">
-          <JourneyTracker trainNumber={train.train_number} stops={stops} maxDay={maxDay} />
-        </div>
-        <div className="col-lg-5">
-          <section className="rv-card mb-3" aria-label="Route map">
-            <h2 className="h5 mb-3">Route</h2>
-            <RouteMap stops={stops} />
-            <p className="small text-faint mt-2 mb-0">{route.geometry.properties.note}</p>
-          </section>
-          <Banner tone="info">
-            Timetable from the {train.data_source === 'datameet-2016' ? 'datameet open dataset (about 2016)' : train.data_source}. Times,
-            stops and running days may have changed. Check official Indian Railways sources before travelling.
-          </Banner>
-          {train.return_train_number && (
-            <p className="small mt-3">
-              Return service:{' '}
-              <Link href={`/trains/${train.return_train_number}`} className="rv-mono">
-                {train.return_train_number}
-              </Link>
-            </p>
-          )}
-        </div>
-      </div>
+      <JourneyTracker
+        trainNumber={train.train_number}
+        trainName={train.name}
+        timetableLabel={route.timetable?.label}
+        stops={stops}
+        aside={
+          <>
+            <Banner tone="info">
+              {current ? (
+                <>
+                  Stops and times from RailRadar&apos;s current timetable. Platforms and timings can change on the day; check official Indian
+                  Railways sources before travelling.
+                </>
+              ) : (
+                <>
+                  Timetable from the {train.data_source === 'datameet-2016' ? 'datameet open dataset (about 2016)' : train.data_source}: the
+                  current timetable is unavailable right now. Times, stops and running days may have changed. Check official Indian Railways
+                  sources before travelling.
+                </>
+              )}
+            </Banner>
+            {route.geometry.properties.stations_without_coordinates > 0 && (
+              <p className="small text-faint mt-2 mb-0">
+                {route.geometry.properties.stations_without_coordinates} route point(s) have no coordinates in the dataset and are not
+                drawn on the map.
+              </p>
+            )}
+            {train.return_train_number && (
+              <p className="small mt-3 mb-0">
+                Return service:{' '}
+                <Link href={`/trains/${train.return_train_number}`} className="rv-mono">
+                  {train.return_train_number}
+                </Link>
+              </p>
+            )}
+          </>
+        }
+      />
     </>
   );
 }
@@ -137,4 +154,16 @@ export default function TrainPage({ params }: { params: Params }) {
       </Suspense>
     </div>
   );
+}
+
+/** First departure to last arrival in minutes, from clock times and day numbers (null when incomplete). */
+function journeyMinutes(stops: TrainStop[]): number | null {
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  const dep = first?.departure_time;
+  const arr = last?.arrival_time;
+  if (!dep || !arr) return null;
+  const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const total = (last.day - first.day) * 1440 + minutes(arr) - minutes(dep);
+  return total > 0 ? total : null;
 }

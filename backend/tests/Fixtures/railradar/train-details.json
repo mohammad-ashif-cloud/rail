@@ -1,0 +1,178 @@
+{
+  "success": true,
+  "data": {
+    "train": {
+      "number": "91000",
+      "name": "Test Place 1",
+      "type": "Superfast Express",
+      "category": "Express",
+      "source": {
+        "code": "TAAA",
+        "name": "Test Place 2",
+        "lat": 20.64925,
+        "lng": 75.31503
+      },
+      "destination": {
+        "code": "TAAB",
+        "name": "Test Place 3",
+        "lat": 20.40286,
+        "lng": 75.26364
+      },
+      "runDays": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat"
+      ],
+      "distance": 1382.1,
+      "duration": 1430,
+      "avgSpeed": 58,
+      "maxSpeed": 104.3,
+      "totalHalts": 21,
+      "returnTrain": "91001",
+      "coachPosition": "ENG-SLRD-GEN-GEN-GEN-S1-S2-S3-S4-S5-S6-S7-M1-M2-B1-B2-B3-B4-A1-A2-GEN-GEN-LPR",
+      "classes": [
+        "2A",
+        "3A",
+        "3E",
+        "SL",
+        "2S"
+      ],
+      "availableClasses": [
+        "2A",
+        "3A",
+        "3E",
+        "SL",
+        "2S"
+      ],
+      "hasReversal": false,
+      "isPrsBookable": true
+    },
+    "route": [
+      {
+        "sequence": 1,
+        "station": {
+          "code": "TAAA",
+          "name": "Test Place 2",
+          "lat": 20.64925,
+          "lng": 75.31503
+        },
+        "isHalt": true,
+        "platform": "1",
+        "speedToNextStationKmph": 28,
+        "departure": "08:10",
+        "departureDay": 1,
+        "distance": 0,
+        "isReversal": false,
+        "isReversed": false,
+        "legIndex": 0,
+        "coachPosition": "ENG-SLRD-GEN-GEN-GEN-S1-S2-S3-S4-S5-S6-S7-M1-M2-B1-B2-B3-B4-A1-A2-GEN-GEN-LPR"
+      },
+      {
+        "sequence": 2,
+        "station": {
+          "code": "TAAC",
+          "name": "Test Place 4",
+          "lat": 20.66147,
+          "lng": 75.3294
+        },
+        "isHalt": false,
+        "speedToNextStationKmph": 28,
+        "arrival": "08:14",
+        "arrivalDay": 1,
+        "departure": "08:14",
+        "departureDay": 1,
+        "distance": 2,
+        "isReversal": false,
+        "isReversed": false,
+        "legIndex": 0
+      },
+      {
+        "sequence": 3,
+        "station": {
+          "code": "TAAD",
+          "name": "Test Place 5",
+          "lat": 20.67408,
+          "lng": 75.36456
+        },
+        "isHalt": false,
+        "speedToNextStationKmph": 28,
+        "arrival": "08:22",
+        "arrivalDay": 1,
+        "departure": "08:22",
+        "departureDay": 1,
+        "distance": 5.8,
+        "isReversal": false,
+        "isReversed": false,
+        "legIndex": 0
+      },
+      {
+        "sequence": 4,
+        "station": {
+          "code": "TAAE",
+          "name": "Test Place 6",
+          "lat": 20.6529,
+          "lng": 75.4284
+        },
+        "isHalt": true,
+        "platform": "2",
+        "speedToNextStationKmph": 104.3,
+        "arrival": "08:37",
+        "arrivalDay": 1,
+        "departure": "08:39",
+        "departureDay": 1,
+        "distance": 12.6,
+        "isReversal": false,
+        "isReversed": false,
+        "legIndex": 0,
+        "coachPosition": "ENG-SLRD-GEN-GEN-GEN-S1-S2-S3-S4-S5-S6-S7-M1-M2-B1-B2-B3-B4-A1-A2-GEN-GEN-LPR"
+      },
+      {
+        "sequence": 5,
+        "station": {
+          "code": "TAAF",
+          "name": "Test Place 7",
+          "lat": 20.6267,
+          "lng": 75.46176
+        },
+        "isHalt": false,
+        "speedToNextStationKmph": 104.3,
+        "arrival": "08:42",
+        "arrivalDay": 1,
+        "departure": "08:42",
+        "departureDay": 1,
+        "distance": 17,
+        "isReversal": false,
+        "isReversed": false,
+        "legIndex": 0
+      },
+      {
+        "sequence": 6,
+        "station": {
+          "code": "TAAG",
+          "name": "Test Place 8",
+          "lat": 20.5875,
+          "lng": 75.49581
+        },
+        "isHalt": false,
+        "speedToNextStationKmph": 104.3,
+        "arrival": "08:45",
+        "arrivalDay": 1,
+        "departure": "08:45",
+        "departureDay": 1,
+        "distance": 22.5,
+        "isReversal": false,
+        "isReversed": false,
+        "legIndex": 0
+      }
+    ]
+  },
+  "meta": {
+    "timestamp": "2026-11-02T11:51:01+05:30",
+    "traceId": "00000000-0000-0000-0000-000000000000",
+    "source": "database",
+    "executionTime": 12
+  }
+}

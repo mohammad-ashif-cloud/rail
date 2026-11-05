@@ -1,0 +1,235 @@
+{
+  "success": true,
+  "data": {
+    "summary": {
+      "total": 178,
+      "cancelled": 46,
+      "partiallyCancelled": 31,
+      "partialSource": 14,
+      "partialDestination": 17,
+      "diverted": 6,
+      "rescheduled": 90,
+      "updatedAt": "2026-11-02T06:20:50.227Z"
+    },
+    "trains": [
+      {
+        "trainNumber": "91000",
+        "trainName": "Test Train 1",
+        "trainType": "Mail/Express",
+        "startDate": "2026-11-02",
+        "sourceStation": {
+          "code": "TAAA",
+          "name": "Test Place 2"
+        },
+        "destinationStation": {
+          "code": "TAAB",
+          "name": "Test Place 3"
+        },
+        "sourceStationCode": "TAAA",
+        "sourceStationName": "Test Place 2",
+        "destinationStationCode": "TAAB",
+        "destinationStationName": "Test Place 3",
+        "status": "cancelled",
+        "primaryType": "CANCELLED",
+        "message": "Test Message 4",
+        "exceptions": [
+          {
+            "type": "CANCELLED",
+            "message": "Test Message 4"
+          }
+        ],
+        "lastUpdatedAt": "2026-11-02T10:51:14+05:30"
+      },
+      {
+        "trainNumber": "91001",
+        "trainName": "Test Train 5",
+        "trainType": "Mail/Express",
+        "startDate": "2026-11-01",
+        "sourceStation": {
+          "code": "TAAC",
+          "name": "Test Place 6"
+        },
+        "destinationStation": {
+          "code": "TAAD",
+          "name": "Test Place 7"
+        },
+        "sourceStationCode": "TAAC",
+        "sourceStationName": "Test Place 6",
+        "destinationStationCode": "TAAD",
+        "destinationStationName": "Test Place 7",
+        "status": "running",
+        "primaryType": "RESCHEDULED",
+        "message": "Test Message 8",
+        "rescheduled": {
+          "station": {
+            "code": "TAAC",
+            "name": "Test Place 9"
+          },
+          "newDepartureTime": "01:30",
+          "newDepartureDate": "02-Nov",
+          "delayMinutes": 510
+        },
+        "exceptions": [
+          {
+            "type": "RESCHEDULED",
+            "message": "Test Message 8",
+            "rescheduled": {
+              "station": {
+                "code": "TAAC",
+                "name": "Test Place 9"
+              },
+              "newDepartureTime": "01:30",
+              "newDepartureDate": "02-Nov",
+              "delayMinutes": 510
+            }
+          }
+        ],
+        "lastUpdatedAt": "2026-11-02T11:46:26+05:30"
+      },
+      {
+        "trainNumber": "91002",
+        "trainName": "Test Train 10",
+        "trainType": "Mail/Express",
+        "startDate": "2026-11-01",
+        "sourceStation": {
+          "code": "TAAE",
+          "name": "Test Place 11"
+        },
+        "destinationStation": {
+          "code": "TAAF",
+          "name": "Test Place 12"
+        },
+        "sourceStationCode": "TAAE",
+        "sourceStationName": "Test Place 11",
+        "destinationStationCode": "TAAF",
+        "destinationStationName": "Test Place 12",
+        "status": "running",
+        "primaryType": "PARTIALLY_CANCELLED",
+        "message": "Test Message 13",
+        "partiallyCancelled": {
+          "cancelledFrom": {
+            "code": "TAAE"
+          },
+          "cancelledTo": {
+            "code": "TAAG"
+          },
+          "changeType": "SOURCE",
+          "newStation": {
+            "code": "TAAG"
+          },
+          "shortTerminated": false,
+          "shortOriginated": true
+        },
+        "exceptions": [
+          {
+            "type": "PARTIALLY_CANCELLED",
+            "message": "Test Message 13",
+            "partiallyCancelled": {
+              "cancelledFrom": {
+                "code": "TAAE"
+              },
+              "cancelledTo": {
+                "code": "TAAG"
+              },
+              "changeType": "SOURCE",
+              "newStation": {
+                "code": "TAAG"
+              }
+            }
+          }
+        ],
+        "lastUpdatedAt": "2026-11-02T11:47:30+05:30"
+      },
+      {
+        "trainNumber": "91003",
+        "trainName": "Test Train 14",
+        "trainType": "Passenger",
+        "startDate": "2026-11-03",
+        "sourceStation": {
+          "code": "TAAH",
+          "name": "Test Place 15"
+        },
+        "destinationStation": {
+          "code": "TAAI",
+          "name": "Test Place 16"
+        },
+        "sourceStationCode": "TAAH",
+        "sourceStationName": "Test Place 15",
+        "destinationStationCode": "TAAI",
+        "destinationStationName": "Test Place 16",
+        "status": "not-started",
+        "primaryType": "CANCELLED",
+        "message": "Test Message 17",
+        "exceptions": [
+          {
+            "type": "CANCELLED",
+            "message": "Test Message 17"
+          }
+        ],
+        "lastUpdatedAt": "2026-11-02T10:53:19+05:30"
+      },
+      {
+        "trainNumber": "91004",
+        "trainName": "Test Train 18",
+        "trainType": "Suburban EMU",
+        "startDate": "2026-11-02",
+        "sourceStation": {
+          "code": "TAAJ",
+          "name": "Test Place 19"
+        },
+        "destinationStation": {
+          "code": "TAAK",
+          "name": "Test Place 20"
+        },
+        "sourceStationCode": "TAAJ",
+        "sourceStationName": "Test Place 19",
+        "destinationStationCode": "TAAK",
+        "destinationStationName": "Test Place 20",
+        "status": "cancelled",
+        "primaryType": "CANCELLED",
+        "message": "Test Message 21",
+        "exceptions": [
+          {
+            "type": "CANCELLED",
+            "message": "Test Message 21"
+          }
+        ],
+        "lastUpdatedAt": "2026-11-02T10:53:19+05:30"
+      },
+      {
+        "trainNumber": "91005",
+        "trainName": "Test Train 22",
+        "trainType": "Suburban EMU",
+        "startDate": "2026-11-02",
+        "sourceStation": {
+          "code": "TAAJ",
+          "name": "Test Place 19"
+        },
+        "destinationStation": {
+          "code": "TAAL",
+          "name": "Test Place 23"
+        },
+        "sourceStationCode": "TAAJ",
+        "sourceStationName": "Test Place 19",
+        "destinationStationCode": "TAAL",
+        "destinationStationName": "Test Place 23",
+        "status": "cancelled",
+        "primaryType": "CANCELLED",
+        "message": "Test Message 24",
+        "exceptions": [
+          {
+            "type": "CANCELLED",
+            "message": "Test Message 24"
+          }
+        ],
+        "lastUpdatedAt": "2026-11-02T10:53:19+05:30"
+      }
+    ]
+  },
+  "meta": {
+    "timestamp": "2026-11-02T11:51:04+05:30",
+    "traceId": "00000000-0000-0000-0000-000000000000",
+    "source": "database",
+    "executionTime": 4
+  }
+}

@@ -5,6 +5,10 @@ import { visitorIpFrom } from '@/lib/visitor-ip';
 import { ApiError } from './errors';
 import type {
   BetweenResponse,
+  CurrentBetween,
+  Disruption,
+  DisruptionSummary,
+  ProviderPayload,
   Paginated,
   RadarOverview,
   Station,
@@ -110,4 +114,13 @@ export async function getRadarOverview(): Promise<RadarOverview> {
 /** Verified visitor IP of the current request (uncached server code only). */
 async function requestVisitorIp(): Promise<string | undefined> {
   return visitorIpFrom(await headers());
+}
+
+/** Provider data, per request (cached by the API). Never throws for provider outages: see meta.status. */
+export async function getDisruptions(type = 'all'): Promise<ProviderPayload<{ summary: DisruptionSummary | null; trains: Disruption[] }>> {
+  return apiGet('/disruptions', { type }, { visitorIp: await requestVisitorIp() });
+}
+
+export async function getCurrentTrainsBetween(from: string, to: string): Promise<ProviderPayload<CurrentBetween>> {
+  return apiGet('/routes/between/current', { from, to }, { visitorIp: await requestVisitorIp() });
 }

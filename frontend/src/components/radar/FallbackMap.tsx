@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import type { RadarNetwork, RadarTrain } from '@/lib/api/types';
 import type { OutlineData } from './globe/Outlines';
-import { LOCATION_COLORS } from './globe/TrainMarkers';
+import { CATEGORY_STYLES, LOCATION_COLORS, categoryOf } from '@/lib/trains/categories';
 
 const BOUNDS = { minLng: 67, maxLng: 98, minLat: 6, maxLat: 37.5 };
 
@@ -47,11 +47,15 @@ export function FallbackMap({ network, india, trains }: { network: RadarNetwork 
         }
         ctx.stroke();
       }
+      // Fill = train category, ring = location classification (the same split as the map markers).
+      ctx.lineWidth = 1.5;
       for (const t of trains) {
-        ctx.fillStyle = LOCATION_COLORS[t.location_type];
+        ctx.fillStyle = CATEGORY_STYLES[categoryOf(t)].color;
+        ctx.strokeStyle = LOCATION_COLORS[t.location_type];
         ctx.beginPath();
-        ctx.arc(x(t.longitude), y(t.latitude), 2.5, 0, Math.PI * 2);
+        ctx.arc(x(t.longitude), y(t.latitude), 3, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
       }
     };
     draw();

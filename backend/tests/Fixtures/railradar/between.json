@@ -1,0 +1,57 @@
+{
+  "success": true,
+  "data": {
+    "from": {
+      "code": "TAAA",
+      "name": "Test Place 1"
+    },
+    "to": {
+      "code": "TAAB",
+      "name": "Test Place 2"
+    },
+    "trains": [
+      {
+        "train": {
+          "number": "91000",
+          "name": "Test Place 3",
+          "type": "Rajdhani Express",
+          "runDays": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat"
+          ],
+          "runningDaysBitmap": 127
+        },
+        "from": {
+          "code": "TAAA",
+          "name": "Test Place 1",
+          "city": "Test Place 4",
+          "departure": "16:55",
+          "day": 1,
+          "sequence": 1
+        },
+        "to": {
+          "code": "TAAB",
+          "name": "Test Place 2",
+          "city": "Test Place 5",
+          "arrival": "08:35",
+          "day": 2,
+          "sequence": 222
+        },
+        "distance": 1388.9,
+        "duration": 940,
+        "totalHaltsBetween": 6
+      }
+    ],
+    "count": 1
+  },
+  "meta": {
+    "timestamp": "2026-11-02T11:52:00+05:30",
+    "traceId": "00000000-0000-0000-0000-000000000000",
+    "source": "database",
+    "executionTime": 60
+  }
+}

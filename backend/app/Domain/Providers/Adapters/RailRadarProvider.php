@@ -5,12 +5,10 @@ namespace App\Domain\Providers\Adapters;
 use App\Domain\Providers\Contracts\RailwayDataProvider;
 use App\Domain\Providers\Data\ProviderLiveStatus;
 use App\Domain\Providers\Exceptions\ProviderException;
+use App\Domain\Providers\RailRadar\RailRadarTransport;
 use App\Domain\Railway\Enums\LocationType;
 use App\Domain\Railway\Enums\RunningStatus;
 use Carbon\CarbonImmutable;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
@@ -22,18 +20,21 @@ use Throwable;
  * Bearer auth, GET /trains/{number}/live?date=Y-m-d, envelope { success, data, meta: { timestamp, source } }.
  * Relevant fields: data.status (`not-started`, `running`, …), data.trackingMode (`none`, `real-time`),
  * data.delayMinutes, data.lastUpdatedAt, data.currentLocation { stationCode, sequence, status (`at-station`,
- * `departed`), distanceFromOriginKm, speedKmh? }, data.route[] { sequence, stationCode, distance, provenance? }.
+ * `departed`), distanceFromOriginKm, speedKmh? }, data.route[] { sequence, stationCode, distance, status, scheduled*,
+ * actualArrival?, actualDeparture?, delayArrival?, delayDeparture?, provenance? }.
  *
  * Classification:
  *  - The API returns no coordinates, not even on paid plans. Positions are therefore never `reported`;
  *    JourneyRecorder estimates them from the reported station or delay.
  *  - With trackingMode `none` (or a train that has not started) the response is a timetable prediction,
  *    so nothing is returned except a cancellation. Route stops with provenance `predicted` are forecasts.
+ *  - Station events: actual times are only taken from route stops the train has reached (status `arrived` or
+ *    `departed`) that are not `predicted`. ProviderLiveStatus also drops any "actual" time later than the report.
  */
 class RailRadarProvider implements RailwayDataProvider
 {
-    /** Back-off when the monthly quota is used up; renewal is manual, so check again a few times a day. */
-    private const QUOTA_EXHAUSTED_BACKOFF_SECONDS = 21600;
+    /** Route stop statuses meaning the train has been there. */
+    private const REACHED = ['arrived', 'departed'];
 
     /** Route points either side of the current one passed on for position estimates. */
     private const ROUTE_WINDOW = 8;
@@ -48,10 +49,11 @@ class RailRadarProvider implements RailwayDataProvider
         return 'RailRadar API';
     }
 
+    public function __construct(private readonly RailRadarTransport $transport) {}
+
     public function isConfigured(): bool
     {
-        return (bool) config('railverse.providers.railradar.enabled')
-            && filled(config('railverse.providers.railradar.api_key'));
+        return $this->transport->isConfigured();
     }
 
     public function isDemo(): bool
@@ -61,7 +63,8 @@ class RailRadarProvider implements RailwayDataProvider
 
     public function capabilities(): array
     {
-        return ['live_status'];
+        // api = the wider RailRadar API used through RailRadarClient (schedules, boards, geometry, ...).
+        return ['live_status', 'api'];
     }
 
     public function sourceNote(): ?string
@@ -71,35 +74,11 @@ class RailRadarProvider implements RailwayDataProvider
 
     public function liveStatus(string $trainNumber, CarbonImmutable $journeyDate): ?ProviderLiveStatus
     {
-        $config = config('railverse.providers.railradar');
+        $response = $this->transport->send('GET', '/trains/'.rawurlencode($trainNumber).'/live', [
+            'date' => $journeyDate->format('Y-m-d'),
+        ]);
 
-        try {
-            $response = Http::baseUrl($config['base_url'])
-                ->withToken($config['api_key'])
-                ->acceptJson()
-                ->timeout($config['timeout'])
-                ->get('/trains/'.rawurlencode($trainNumber).'/live', [
-                    'date' => $journeyDate->format('Y-m-d'),
-                ]);
-        } catch (ConnectionException $e) {
-            throw new ProviderException('Connection to RailRadar failed');
-        }
-
-        if ($response->status() === 404) {
-            return null;
-        }
-
-        if ($response->status() === 429) {
-            throw $this->rateLimited($response);
-        }
-
-        if (! $response->successful()) {
-            throw new ProviderException('RailRadar responded with HTTP '.$response->status(), $response->status());
-        }
-
-        $body = $response->json();
-
-        return $this->map($body, $trainNumber, $journeyDate, $response->status());
+        return $response['found'] ? $this->map($response['body'], $trainNumber, $journeyDate) : null;
     }
 
     /**
@@ -170,7 +149,41 @@ class RailRadarProvider implements RailwayDataProvider
             distanceKm: $atStation ? null : $this->number($current['distanceFromOriginKm'] ?? null),
             routeKm: $atStation ? [] : $this->routeAround($data['route'] ?? null, $current['sequence'] ?? null),
             nextScheduledArrival: $this->scheduledArrival($data['route'] ?? null, $data['nextHalt'] ?? null),
+            stationEvents: $this->stationEvents($data['route'] ?? null),
         );
+    }
+
+    /**
+     * Actual arrival/departure times at stops already reached. Forecasts (provenance `predicted`) are skipped.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function stationEvents(mixed $route): array
+    {
+        if (! is_array($route)) {
+            return [];
+        }
+
+        $events = [];
+        foreach ($route as $stop) {
+            if (! is_array($stop) || ($stop['provenance'] ?? null) === 'predicted' || ! in_array($stop['status'] ?? null, self::REACHED, true)) {
+                continue;
+            }
+            $code = $this->code($stop['stationCode'] ?? null);
+            if ($code === null || ! is_int($stop['sequence'] ?? null)) {
+                continue;
+            }
+            $events[] = [
+                'code' => $code,
+                'sequence' => $stop['sequence'],
+                'actual_arrival' => $this->parseTime($stop['actualArrival'] ?? null),
+                'actual_departure' => $this->parseTime($stop['actualDeparture'] ?? null),
+                'arrival_delay' => is_numeric($stop['delayArrival'] ?? null) ? (int) $stop['delayArrival'] : null,
+                'departure_delay' => is_numeric($stop['delayDeparture'] ?? null) ? (int) $stop['delayDeparture'] : null,
+            ];
+        }
+
+        return $events;
     }
 
     /**
@@ -229,21 +242,6 @@ class RailRadarProvider implements RailwayDataProvider
         }
 
         return null;
-    }
-
-    private function rateLimited(Response $response): ProviderException
-    {
-        if ($response->header('x-ratelimit-remaining-month') === '0') {
-            return new ProviderException('RailRadar monthly quota exhausted', 429, self::QUOTA_EXHAUSTED_BACKOFF_SECONDS);
-        }
-
-        $retryAfter = $response->header('Retry-After');
-
-        return new ProviderException(
-            'RailRadar rate limit reached',
-            429,
-            is_numeric($retryAfter) ? max(1, min((int) $retryAfter, 3600)) : 60,
-        );
     }
 
     private function mapStatus(mixed $status): RunningStatus

@@ -4,14 +4,25 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent } from 'maplibre-gl';
 import type { ExpressionSpecification } from '@maplibre/maplibre-gl-style-spec';
-import type { RadarNetwork, RadarTrain, TrainRouteResponse } from '@/lib/api/types';
+import type { LocationType, RadarNetwork, RadarTrain, TrainCategory, TrainRouteResponse } from '@/lib/api/types';
 import { INDIA_CENTER, homeView } from '@/lib/geo';
-import { MAP_WORKER_URL, mapOrigins } from '@/lib/map/config';
+import { MAP_FONT, MAP_WORKER_URL, mapOrigins } from '@/lib/map/config';
+import { CATEGORY_STYLES, TRAIN_CATEGORIES } from '@/lib/trains/categories';
+import { loadTrainIcon, parseTrainIconId } from '@/lib/trains/trainIcon';
 import { useRadarStore } from '@/store/radarStore';
 import type { OutlineData } from '../globe/Outlines';
-import { LOCATION_COLORS } from '../globe/TrainMarkers';
+import { TrainTooltip } from '../TrainTooltip';
 import { BASE_SOURCE, CORRIDOR_LAYERS, MAP_COLORS, railverseStyle } from './railverseStyle';
-import { boundsOf, connectionsGeoJSON, outlineGeoJSON, routeGeoJSON, stationsGeoJSON, trainsGeoJSON } from './overlays';
+import {
+  CLUSTER_MAX_ZOOM,
+  boundsOf,
+  connectionsGeoJSON,
+  outlineGeoJSON,
+  routeGeoJSON,
+  stationsGeoJSON,
+  trainIconSize,
+  trainsGeoJSON,
+} from './overlays';
 
 export interface MapViewProps {
   india: OutlineData | null;
@@ -27,8 +38,40 @@ export interface MapViewProps {
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
 const STATION_LAYERS = ['rv-stations', 'rv-junctions', 'rv-station-labels', 'rv-station-selected'];
-const TRAIN_LAYERS = ['rv-trains-halo', 'rv-trains', 'rv-train-labels'];
-const INTERACTIVE = ['rv-trains', 'rv-junctions', 'rv-stations'];
+const TRAIN_LAYERS = [
+  'rv-train-clusters',
+  'rv-train-cluster-count',
+  'rv-trains',
+  'rv-train-labels',
+  'rv-train-pulse',
+  'rv-train-selected',
+  'rv-train-selected-label',
+];
+const TRAIN_HIT_LAYERS = new Set(['rv-trains', 'rv-train-selected']);
+const INTERACTIVE = ['rv-train-selected', 'rv-trains', 'rv-train-clusters', 'rv-junctions', 'rv-stations'];
+
+const SELECTED_SCALE = 1.4;
+/** Pulse rings after a selection, then the ring stays still (no endless repaints). */
+const PULSE_MS = 1600;
+const PULSE_COUNT = 3;
+
+const categoryColor = [
+  'match',
+  ['get', 'category'],
+  ...TRAIN_CATEGORIES.flatMap((c) => [c, CATEGORY_STYLES[c].color]),
+  CATEGORY_STYLES.unknown.color,
+] as unknown as ExpressionSpecification;
+const notCluster: ExpressionSpecification = ['!', ['has', 'point_count']];
+
+function easeOutBack(x: number) {
+  const c1 = 1.70158;
+  return 1 + (c1 + 1) * (x - 1) ** 3 + c1 * (x - 1) ** 2;
+}
+
+type Tooltip = { x: number; y: number } & (
+  | { kind: 'train'; number: string; name: string; category: TrainCategory; location: LocationType; demo: boolean }
+  | { kind: 'text'; label: string }
+);
 
 /** Fewer stations when zoomed out, ranked by scheduled services (the same idea as the 3D globe). */
 const stationDensity: ExpressionSpecification = [
@@ -43,18 +86,6 @@ const stationDensity: ExpressionSpecification = [
   true,
 ];
 const junctionDensity: ExpressionSpecification = ['step', ['zoom'], ['>=', ['get', 'traffic'], 20], 5, ['>=', ['get', 'traffic'], 5], 6.5, true];
-const isSelected: ExpressionSpecification = ['==', ['get', 'selected'], true];
-const locationColor: ExpressionSpecification = [
-  'match',
-  ['get', 'location_type'],
-  'reported',
-  LOCATION_COLORS.reported,
-  'estimated',
-  LOCATION_COLORS.estimated,
-  'scheduled',
-  LOCATION_COLORS.scheduled,
-  LOCATION_COLORS.unknown,
-];
 
 function reducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -68,9 +99,18 @@ function panelPadding() {
 }
 
 function addOverlays(map: MapLibreMap) {
-  for (const id of ['rv-india', 'rv-connections', 'rv-route', 'rv-route-halts', 'rv-stations-src', 'rv-trains-src']) {
+  for (const id of ['rv-india', 'rv-connections', 'rv-route', 'rv-route-halts', 'rv-stations-src', 'rv-train-selected-src']) {
     map.addSource(id, { type: 'geojson', data: EMPTY });
   }
+  // Clustering runs in the worker; the selected train has its own unclustered source so it is never hidden.
+  map.addSource('rv-trains-src', {
+    type: 'geojson',
+    data: EMPTY,
+    cluster: true,
+    clusterMaxZoom: CLUSTER_MAX_ZOOM,
+    clusterRadius: 42,
+    clusterMinPoints: 3,
+  });
 
   map.addLayer({
     id: 'rv-india',
@@ -169,39 +209,104 @@ function addOverlays(map: MapLibreMap) {
     paint: { 'text-color': '#bfe6fb', 'text-halo-color': MAP_COLORS.halo, 'text-halo-width': 1.2 },
   });
   map.addLayer({
-    id: 'rv-trains-halo',
+    id: 'rv-train-clusters',
     type: 'circle',
     source: 'rv-trains-src',
-    filter: isSelected,
-    paint: { 'circle-color': locationColor, 'circle-radius': 18, 'circle-opacity': 0.25, 'circle-blur': 0.6 },
+    filter: ['has', 'point_count'],
+    paint: {
+      'circle-color': 'rgba(8, 16, 31, 0.88)',
+      'circle-stroke-color': '#4cc9f0',
+      'circle-stroke-width': 1.6,
+      'circle-stroke-opacity': 0.85,
+      'circle-radius': ['step', ['get', 'point_count'], 13, 10, 16, 30, 19, 80, 23],
+    },
   });
   map.addLayer({
-    id: 'rv-trains',
-    type: 'circle',
+    id: 'rv-train-cluster-count',
+    type: 'symbol',
     source: 'rv-trains-src',
-    paint: {
-      'circle-color': locationColor,
-      // Zoom may only feed a top-level interpolate, so the selected bump lives in each stop.
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, ['case', isSelected, 6, 3.5], 8, ['case', isSelected, 8, 5.5], 12, ['case', isSelected, 10, 7.5]],
-      'circle-stroke-color': ['case', isSelected, '#ffffff', MAP_COLORS.background],
-      'circle-stroke-width': ['case', isSelected, 2.2, 1.4],
-      'circle-opacity': ['case', ['==', ['get', 'is_demo'], true], 0.8, 1],
+    filter: ['has', 'point_count'],
+    layout: {
+      'text-field': ['get', 'point_count_abbreviated'],
+      'text-font': MAP_FONT,
+      'text-size': 11,
+      'text-allow-overlap': true,
+      'text-ignore-placement': true,
     },
+    paint: { 'text-color': '#e0f2fe' },
+  });
+  // Icons only, no glyphs: trains still render when the basemap font server is down.
+  map.addLayer({
+    id: 'rv-trains',
+    type: 'symbol',
+    source: 'rv-trains-src',
+    filter: notCluster,
+    layout: {
+      'icon-image': ['get', 'icon'],
+      'icon-size': trainIconSize(1),
+      'icon-allow-overlap': true,
+      'icon-padding': 0,
+      // Ascending draw order: reported positions end up on top.
+      'symbol-sort-key': ['get', 'rank'],
+    },
+    paint: { 'icon-opacity': ['case', ['==', ['get', 'is_demo'], true], 0.85, 1] },
   });
   map.addLayer({
     id: 'rv-train-labels',
     type: 'symbol',
     source: 'rv-trains-src',
-    minzoom: 7,
+    filter: notCluster,
+    minzoom: 6.5,
     layout: {
       'text-field': ['get', 'number'],
-      'text-font': ['Noto Sans Regular'],
-      'text-size': 11,
-      'text-offset': [0, -1.3],
-      'text-anchor': 'bottom',
-      'text-optional': true,
+      'text-font': MAP_FONT,
+      'text-size': 10.5,
+      // Labels try each side of their marker and drop out where they would collide.
+      'text-variable-anchor': ['bottom', 'right', 'left', 'top'],
+      'text-radial-offset': ['interpolate', ['linear'], ['zoom'], 6.5, 1.1, 12, 1.6],
+      'text-padding': 3,
+      'symbol-sort-key': ['-', 0, ['get', 'rank']],
     },
     paint: { 'text-color': '#f8fafc', 'text-halo-color': MAP_COLORS.halo, 'text-halo-width': 1.4 },
+  });
+  map.addLayer({
+    id: 'rv-train-pulse',
+    type: 'circle',
+    source: 'rv-train-selected-src',
+    paint: {
+      'circle-color': categoryColor,
+      'circle-opacity': 0.12,
+      'circle-radius': 18,
+      'circle-stroke-color': categoryColor,
+      'circle-stroke-width': 2,
+      'circle-stroke-opacity': 0.6,
+    },
+  });
+  map.addLayer({
+    id: 'rv-train-selected',
+    type: 'symbol',
+    source: 'rv-train-selected-src',
+    layout: {
+      'icon-image': ['get', 'icon'],
+      'icon-size': trainIconSize(SELECTED_SCALE),
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
+    },
+  });
+  map.addLayer({
+    id: 'rv-train-selected-label',
+    type: 'symbol',
+    source: 'rv-train-selected-src',
+    layout: {
+      'text-field': ['get', 'number'],
+      'text-font': MAP_FONT,
+      'text-size': 12.5,
+      'text-anchor': 'bottom',
+      'text-offset': [0, -2.1],
+      'text-allow-overlap': true,
+      'text-ignore-placement': true,
+    },
+    paint: { 'text-color': '#ffffff', 'text-halo-color': MAP_COLORS.background, 'text-halo-width': 2 },
   });
 }
 
@@ -219,7 +324,7 @@ export default function MapView({ india, network, trains, route, onFatal, onBase
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [ready, setReady] = useState(false);
-  const [tooltip, setTooltip] = useState<{ x: number; y: number; label: string } | null>(null);
+  const [tooltip, setTooltip] = useState<Tooltip | null>(null);
 
   const layers = useRadarStore((s) => s.layers);
   const focus = useRadarStore((s) => s.focus);
@@ -264,6 +369,14 @@ export default function MapView({ india, network, trains, route, onFatal, onBase
         mapRef.current = map;
         // Browser QA scripts drive the camera through this; absent from production builds.
         if (process.env.NODE_ENV === 'development') (window as unknown as { __rvMap?: MapLibreMap }).__rvMap = map;
+        // Train sprites are rasterised from the SVG pictogram the first time a combination is needed.
+        const pixelRatio = Math.min(3, Math.max(2, Math.ceil(window.devicePixelRatio || 1)));
+        map.setMissingStyleImageResolver(async (id) => {
+          const spec = parseTrainIconId(id);
+          if (!spec || !map || map.hasImage(id)) return;
+          const image = await loadTrainIcon({ ...spec, pixelRatio });
+          if (!cancelled && map && !map.hasImage(id)) map.addImage(id, image, { pixelRatio });
+        });
         map.touchZoomRotate.disableRotation();
         map.setPadding(panelPadding());
         map.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
@@ -303,24 +416,49 @@ export default function MapView({ india, network, trains, route, onFatal, onBase
         });
 
         const store = useRadarStore.getState;
+        const hitAt = (point: MapLayerMouseEvent['point']) =>
+          map!.queryRenderedFeatures(point, { layers: INTERACTIVE.filter((id) => map!.getLayoutProperty(id, 'visibility') !== 'none') })[0];
         map.on('mousemove', (e: MapLayerMouseEvent) => {
           if (!map?.getLayer('rv-trains')) return;
-          const hit = map.queryRenderedFeatures(e.point, { layers: INTERACTIVE.filter((id) => map!.getLayoutProperty(id, 'visibility') !== 'none') })[0];
+          const hit = hitAt(e.point);
           map.getCanvas().style.cursor = hit ? 'pointer' : '';
           if (!hit) return setTooltip(null);
-          const p = hit.properties as Record<string, string>;
-          setTooltip({ x: e.point.x, y: e.point.y, label: hit.layer.id === 'rv-trains' ? p.label : `${p.name} (${p.code})` });
+          const p = hit.properties as Record<string, string | number | boolean>;
+          const at = { x: e.point.x, y: e.point.y };
+          if (TRAIN_HIT_LAYERS.has(hit.layer.id)) {
+            setTooltip({
+              ...at,
+              kind: 'train',
+              number: String(p.number),
+              name: String(p.name),
+              category: p.category as TrainCategory,
+              location: p.location_type as LocationType,
+              demo: p.is_demo === true,
+            });
+          } else if (hit.layer.id === 'rv-train-clusters') {
+            setTooltip({ ...at, kind: 'text', label: `${p.point_count} trains · click to zoom in` });
+          } else {
+            setTooltip({ ...at, kind: 'text', label: `${p.name} (${p.code})` });
+          }
         });
         map.on('mouseout', () => setTooltip(null));
         map.on('click', (e) => {
           if (!map?.getLayer('rv-trains')) return;
-          const hit = map.queryRenderedFeatures(e.point, { layers: INTERACTIVE.filter((id) => map!.getLayoutProperty(id, 'visibility') !== 'none') })[0];
+          const hit = hitAt(e.point);
           if (!hit) return store().selectStation(null);
           const [lng, lat] = (hit.geometry as GeoJSON.Point).coordinates;
-          const p = hit.properties as Record<string, string>;
+          const p = hit.properties as Record<string, string | number>;
+          if (hit.layer.id === 'rv-train-clusters') {
+            const source = map.getSource('rv-trains-src') as GeoJSONSource;
+            void source
+              .getClusterExpansionZoom(Number(p.cluster_id))
+              .then((z) => map?.easeTo({ center: [lng, lat], zoom: Math.min(z + 0.3, 15), duration: reducedMotion() ? 0 : 700 }))
+              .catch(() => undefined);
+            return;
+          }
           const zoom = Math.max(map.getZoom(), 7.5);
-          if (hit.layer.id === 'rv-trains') store().selectTrain(p.number);
-          else store().selectStation(p.code);
+          if (TRAIN_HIT_LAYERS.has(hit.layer.id)) store().selectTrain(String(p.number));
+          else store().selectStation(String(p.code));
           store().focusOn(lat, lng, 1.8, zoom);
         });
 
@@ -350,9 +488,41 @@ export default function MapView({ india, network, trains, route, onFatal, onBase
     setData(mapRef.current!, 'rv-stations-src', stationData);
     setData(mapRef.current!, 'rv-connections', connectionData);
   }, [ready, stationData, connectionData]);
+  const trainData = useMemo(() => trainsGeoJSON(trains, selectedTrain), [trains, selectedTrain]);
+  const hasSelectedMarker = trainData.selected.features.length > 0;
   useEffect(() => {
-    if (ready) setData(mapRef.current!, 'rv-trains-src', trainsGeoJSON(trains, selectedTrain));
-  }, [ready, trains, selectedTrain]);
+    if (!ready) return;
+    setData(mapRef.current!, 'rv-trains-src', trainData.others);
+    setData(mapRef.current!, 'rv-train-selected-src', trainData.selected);
+  }, [ready, trainData]);
+
+  // Selection animation: the marker pops up to its selected size, then a few pulse rings.
+  useEffect(() => {
+    if (!ready || !selectedTrain || !hasSelectedMarker) return;
+    const map = mapRef.current!;
+    const settle = () => {
+      map.setLayoutProperty('rv-train-selected', 'icon-size', trainIconSize(SELECTED_SCALE));
+      map.setPaintProperty('rv-train-pulse', 'circle-radius', 18);
+      map.setPaintProperty('rv-train-pulse', 'circle-stroke-opacity', 0.6);
+    };
+    if (reducedMotion()) return settle();
+    let frame = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = now - start;
+      if (t < 350) map.setLayoutProperty('rv-train-selected', 'icon-size', trainIconSize(0.8 + (SELECTED_SCALE - 0.8) * easeOutBack(t / 350)));
+      if (t >= PULSE_MS * PULSE_COUNT) return settle();
+      const p = (t % PULSE_MS) / PULSE_MS;
+      map.setPaintProperty('rv-train-pulse', 'circle-radius', 12 + 20 * p);
+      map.setPaintProperty('rv-train-pulse', 'circle-stroke-opacity', 0.9 * (1 - p));
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      if (map.getLayer('rv-train-selected')) settle();
+    };
+  }, [ready, selectedTrain, hasSelectedMarker]);
   useEffect(() => {
     if (!ready) return;
     const map = mapRef.current!;
@@ -388,7 +558,7 @@ export default function MapView({ india, network, trains, route, onFatal, onBase
       <div ref={container} className="rv-map" style={{ position: 'absolute', inset: 0 }} aria-label="Map of India's railway network" role="region" />
       {tooltip && (
         <div className="rv-radar-tooltip position-absolute" style={{ left: tooltip.x, top: tooltip.y, zIndex: 3 }}>
-          {tooltip.label}
+          {tooltip.kind === 'train' ? <TrainTooltip {...tooltip} /> : tooltip.label}
         </div>
       )}
     </div>

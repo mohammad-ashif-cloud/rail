@@ -56,6 +56,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api', $perVisitor('public'));
         RateLimiter::for('search', $perVisitor('search'));
         RateLimiter::for('live', $perVisitor('live'));
+        // Passenger tools spend provider quota on every new query: stricter, and never shared by cache fills.
+        RateLimiter::for('tools', fn (Request $request) => Limit::perMinute($max('tools'))->by('tools:'.VisitorKey::for($request)));
+        RateLimiter::for('pnr', fn (Request $request) => Limit::perMinute($max('pnr'))->by('pnr:'.VisitorKey::for($request)));
 
         // Signed-in features: per user, applied after auth:sanctum so the user is resolved.
         RateLimiter::for('user', fn (Request $request) => Limit::perMinute($max('user'))->by('user:'.$request->user()?->getAuthIdentifier()));

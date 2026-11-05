@@ -11,6 +11,7 @@ use App\Domain\Routes\Models\TrainRoute;
 use App\Domain\Stations\Models\Station;
 use App\Domain\Tracking\Models\TrainLiveStatus;
 use App\Domain\Trains\Models\Train;
+use App\Domain\Trains\Support\TrainClassifier;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -84,7 +85,9 @@ class RadarService
                 'train_journeys.journey_date', 'train_journeys.running_status',
                 'train_live_status.latitude', 'train_live_status.longitude', 'train_live_status.location_type',
                 'train_live_status.delay_minutes', 'train_live_status.speed_kmh', 'train_live_status.last_reported_at',
-                'railway_providers.key as provider_key', 'next_station.code as next_station_code',
+                'train_live_status.next_scheduled_arrival',
+                'railway_providers.key as provider_key', 'railway_providers.name as provider_name',
+                'next_station.code as next_station_code', 'next_station.name as next_station_name',
             ])
             ->orderByDesc('train_live_status.last_reported_at')
             ->limit(min(5000, $filters['limit'] ?? 3000));
@@ -98,10 +101,18 @@ class RadarService
         $rows = $query->get();
 
         $data = $rows->map(function (TrainLiveStatus $row) use ($now, $demoKeys) {
+            $isDemo = in_array($row->provider_key, $demoKeys, true);
+            $class = TrainClassifier::classify($row->train_type, $row->name);
+            // Only the provider's own timetable is used here; the open-dataset fallback needs the full route (see LiveStatusService).
+            $scheduledNext = $row->next_station_code !== null ? $row->next_scheduled_arrival : null;
+            $expectedNext = $scheduledNext && $row->delay_minutes !== null && ! $isDemo ? $scheduledNext->addMinutes($row->delay_minutes) : null;
+
             return [
                 'train_number' => $row->train_number,
                 'name' => $row->name,
                 'train_type' => $row->train_type,
+                'category' => $class['category']->value,
+                'category_basis' => $class['basis'],
                 'journey_date' => substr((string) $row->journey_date, 0, 10),
                 'running_status' => $row->running_status,
                 'latitude' => $row->latitude,
@@ -110,8 +121,12 @@ class RadarService
                 'delay_minutes' => $row->delay_minutes,
                 'speed_kmh' => $row->speed_kmh,
                 'next_station_code' => $row->next_station_code,
+                'next_station_name' => $row->next_station_name,
+                'next_scheduled_arrival' => RailwayClock::local($scheduledNext),
+                'next_expected_arrival' => RailwayClock::local($expectedNext),
                 'provider_key' => $row->provider_key,
-                'is_demo' => in_array($row->provider_key, $demoKeys, true),
+                'provider_name' => $row->provider_name,
+                'is_demo' => $isDemo,
                 'last_reported_at' => $row->last_reported_at?->toIso8601String(),
                 'freshness' => $this->freshness->evaluate($row->last_reported_at, $row->location_type, $now),
             ];

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { RadarNetwork, RadarTrain, TrainStop } from '@/lib/api/types';
-import { boundsOf, connectionsGeoJSON, isJunctionName, outlineGeoJSON, routeGeoJSON, stationsGeoJSON, trainsGeoJSON } from './overlays';
+import {
+  CLUSTER_MAX_ZOOM,
+  boundsOf,
+  connectionsGeoJSON,
+  isJunctionName,
+  outlineGeoJSON,
+  routeGeoJSON,
+  stationsGeoJSON,
+  trainIconSize,
+  trainsGeoJSON,
+} from './overlays';
 import { BASE_SOURCE, CORRIDOR_LAYERS, railverseStyle } from './railverseStyle';
 
 const network: RadarNetwork = {
@@ -69,14 +79,54 @@ describe('map overlays', () => {
     expect(halts.features.map((f) => f.properties.code)).toEqual(['TAAA', 'TCCC']);
   });
 
-  it('marks the selected train and labels demo trains', () => {
-    const train = (n: string, demo: boolean) =>
-      ({ train_number: n, name: 'Test Express', latitude: 20, longitude: 75, location_type: 'estimated', is_demo: demo }) as RadarTrain;
-    const fc = trainsGeoJSON([train('90001', false), train('90002', true)], '90002');
-    expect(fc.features[0].properties.selected).toBe(false);
-    expect(fc.features[1].properties.selected).toBe(true);
-    expect(fc.features[1].properties.label).toBe('90002 Test Express · DEMO');
-    expect(fc.features[0].properties.location_type).toBe('estimated');
+  it('puts the selected train in its own feature set with a category × position sprite', () => {
+    const train = (n: string, demo: boolean, extra: Partial<RadarTrain> = {}) =>
+      ({ train_number: n, name: 'Test Express', latitude: 20, longitude: 75, location_type: 'estimated', is_demo: demo, ...extra }) as RadarTrain;
+    const { others, selected } = trainsGeoJSON(
+      [train('90001', false, { category: 'rajdhani' }), train('90002', true, { category: 'superfast', location_type: 'scheduled' })],
+      '90002',
+    );
+    expect(others.features.map((f) => f.properties.number)).toEqual(['90001']);
+    expect(selected.features).toHaveLength(1);
+    const [a, b] = [others.features[0].properties, selected.features[0].properties];
+    expect(a).toMatchObject({ selected: false, category: 'rajdhani', location_type: 'estimated', icon: 'rv-train:rajdhani:estimated', rank: 2 });
+    expect(b).toMatchObject({ selected: true, is_demo: true, category: 'superfast', icon: 'rv-train:superfast:scheduled:sel', rank: 1 });
+  });
+
+  it('treats a missing or unrecognised category as unknown', () => {
+    const base = { name: 'Test Local', latitude: 20, longitude: 75, location_type: 'reported', is_demo: false };
+    const { others } = trainsGeoJSON(
+      [
+        { ...base, train_number: '90003' } as RadarTrain,
+        { ...base, train_number: '90004', category: 'maglev' } as unknown as RadarTrain,
+      ],
+      null,
+    );
+    expect(others.features.map((f) => f.properties.category)).toEqual(['unknown', 'unknown']);
+    expect(others.features[0].properties.icon).toBe('rv-train:unknown:reported');
+  });
+
+  it('grows train icons with zoom and enlarges the selected one', () => {
+    const base = trainIconSize(1) as unknown as [string, unknown, unknown, ...number[]];
+    const selected = trainIconSize(1.4) as unknown as [string, unknown, unknown, ...number[]];
+    const scales = base.slice(3).filter((_, i) => i % 2 === 1) as number[];
+    expect(scales).toEqual([...scales].sort((a, b) => a - b));
+    expect(base.slice(3).filter((_, i) => i % 2 === 0)).toEqual([3, 6, 9, 12]);
+    expect((selected[4] as number) / (base[4] as number)).toBeCloseTo(1.4, 2);
+    // Trains separate before train-number labels appear (zoom 6.5).
+    expect(CLUSTER_MAX_ZOOM).toBeLessThan(6.5);
+  });
+
+  it('builds a large train set quickly', () => {
+    const many = Array.from(
+      { length: 5000 },
+      (_, i) => ({ train_number: `9${i}`, name: 'Test', latitude: 20 + i / 1000, longitude: 75, location_type: 'reported', is_demo: false }) as RadarTrain,
+    );
+    const start = performance.now();
+    const { others, selected } = trainsGeoJSON(many, '92500');
+    expect(performance.now() - start).toBeLessThan(250);
+    expect(others.features).toHaveLength(4999);
+    expect(selected.features[0].properties.number).toBe('92500');
   });
 
   it('computes bounds', () => {

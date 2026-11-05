@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Railway\Support\RailwayClock;
 use App\Domain\Stations\Models\Station;
+use App\Domain\Stations\Services\StationLiveBoardService;
 use App\Domain\Stations\Services\StationService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\SearchRequest;
@@ -30,31 +31,38 @@ class StationController extends Controller
     }
 
     /**
-     * Station board. No licensed live station-board provider is configured, so this returns the
-     * scheduled timetable for the window and states that live arrivals are unavailable.
+     * Station board: the scheduled timetable for the window from the open dataset, plus RailRadar's live
+     * board (expected times and delays as reported) when the provider is available. Each part says its source.
      */
-    public function live(string $code, StationBoardRequest $request): JsonResponse
+    public function live(string $code, StationBoardRequest $request, StationLiveBoardService $boards): JsonResponse
     {
         $station = $this->find($code);
         $from = $request->validated('from')
             ? CarbonImmutable::createFromFormat('H:i', $request->validated('from'), RailwayClock::timezone())
             : null;
-        $board = $this->stations->timetableBoard($station, $from, (int) ($request->validated('hours') ?? 4));
+        $hours = (int) ($request->validated('hours') ?? 4);
+        $board = $this->stations->timetableBoard($station, $from, $hours);
+        // The provider window is always now - 4 h .. now + hours, in steps of 2/4/6/8; a custom start time has no live view.
+        $live = $from === null ? $boards->board($station->code, min(8, max(2, (int) ceil($hours / 2) * 2))) : null;
+        $liveOk = $live !== null && $live['meta']['status'] === 'ok';
 
         return response()->json([
             'data' => [
                 'station' => ['code' => $station->code, 'name' => $station->name],
                 'window' => $board['window'],
                 'timezone' => RailwayClock::timezone(),
-                'live' => null,
+                'live' => $liveOk ? $live['data'] : null,
                 'scheduled' => $board['departures'],
             ],
             'meta' => [
-                'live_available' => false,
-                'notice' => 'Live arrivals and departures need a licensed provider, and none is configured. Showing scheduled timetable data from the open dataset. Running days are not verified.',
+                'live_available' => $liveOk,
+                'live' => $live['meta'] ?? null,
+                'notice' => $liveOk
+                    ? 'Live board from RailRadar; the scheduled list below is from the open dataset (about 2016) and its running days are not verified.'
+                    : 'Live arrivals and departures are unavailable right now. Showing scheduled timetable data from the open dataset. Running days are not verified.',
                 'source' => config('railverse.dataset.name'),
             ],
-        ])->header('Cache-Control', 'public, max-age=60');
+        ])->header('Cache-Control', $liveOk ? 'public, max-age=60' : 'public, max-age=30');
     }
 
     private function find(string $code): Station

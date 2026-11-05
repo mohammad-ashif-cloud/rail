@@ -29,6 +29,25 @@ return [
     'radar_window_minutes' => (int) env('RAILVERSE_RADAR_WINDOW_MINUTES', 180),
 
     /*
+    | Nearby trains on a train's route (NearbyTrainsService). A candidate must share a run of consecutive
+    | stations with the selected route; one common station is never enough.
+    */
+    'nearby' => [
+        // Minimum consecutive shared stations in one run (2 = one shared segment).
+        'min_shared_stations' => (int) env('RAILVERSE_NEARBY_MIN_SHARED_STATIONS', 3),
+        'min_shared_km' => (float) env('RAILVERSE_NEARBY_MIN_SHARED_KM', 25),
+        // Share of the selected route's length that must be shared.
+        'min_overlap_percent' => (float) env('RAILVERSE_NEARBY_MIN_OVERLAP_PERCENT', 5),
+        // Consecutive shared stations further apart than this (along the selected route) end a run.
+        'max_gap_km' => (float) env('RAILVERSE_NEARBY_MAX_GAP_KM', 60),
+        // Best-overlapping candidates whose positions are looked up.
+        'max_candidates' => (int) env('RAILVERSE_NEARBY_MAX_CANDIDATES', 80),
+        'max_results' => (int) env('RAILVERSE_NEARBY_MAX_RESULTS', 50),
+        'overlap_cache_seconds' => (int) env('RAILVERSE_NEARBY_OVERLAP_CACHE_SECONDS', 86400),
+        'response_cache_seconds' => (int) env('RAILVERSE_NEARBY_RESPONSE_CACHE_SECONDS', 60),
+    ],
+
+    /*
     | Open reference dataset (CC0). Imported locally, never committed.
     */
     'dataset' => [
@@ -84,6 +103,8 @@ return [
         'public' => (int) env('RAILVERSE_RATE_PUBLIC', 240),
         'search' => (int) env('RAILVERSE_RATE_SEARCH', 90),
         'live' => (int) env('RAILVERSE_RATE_LIVE', 30),
+        'tools' => (int) env('RAILVERSE_RATE_TOOLS', 20),
+        'pnr' => (int) env('RAILVERSE_RATE_PNR', 6),
         'user' => (int) env('RAILVERSE_RATE_USER', 120),
         'auth_per_ip' => (int) env('RAILVERSE_RATE_AUTH_IP', 10),
         'auth_per_account' => (int) env('RAILVERSE_RATE_AUTH_ACCOUNT', 5),

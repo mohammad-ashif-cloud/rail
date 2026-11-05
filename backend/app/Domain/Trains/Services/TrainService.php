@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\DB;
 
 class TrainService
 {
+    public function __construct(private readonly CurrentTimetableService $timetables) {}
+
     /**
      * Number matches rank first, then name prefix, then name contains.
      *
@@ -40,6 +42,15 @@ class TrainService
     public function withRoute(Train $train): Train
     {
         return $train->load(['stops.station', 'sourceStation', 'destinationStation']);
+    }
+
+    /**
+     * The route of the effective timetable: RailRadar's current timetable when available, else the open dataset.
+     * See CurrentTimetableService; the result says which via `timetable_source`.
+     */
+    public function withCurrentRoute(Train $train): Train
+    {
+        return $this->timetables->apply($this->withRoute($train));
     }
 
     /** @return list<string> */

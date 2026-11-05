@@ -1,0 +1,222 @@
+{
+  "success": true,
+  "data": {
+    "station": {
+      "code": "TAAA",
+      "name": "Test Place 1",
+      "city": "Test Place 2",
+      "elevation_m": 215,
+      "lat": 20.64177,
+      "lng": 75.22027
+    },
+    "window": {
+      "from": "09:51",
+      "to": "13:51",
+      "hoursBack": 2,
+      "hoursAhead": 2
+    },
+    "trains": [
+      {
+        "train": {
+          "number": "91000",
+          "name": "Test Place 3",
+          "type": "Mail/Express",
+          "source": "TAAB",
+          "destination": "TAAC",
+          "runDays": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat"
+          ]
+        },
+        "stop": {
+          "sequence": 96,
+          "arrival": "11:15",
+          "departure": "11:30",
+          "day": 2,
+          "distance": 577,
+          "isHalt": true,
+          "platform": "5"
+        },
+        "live": {
+          "type": "at-station",
+          "startDate": "2026-11-01",
+          "expectedArrivalTime": "2026-11-02T11:33:00+05:30",
+          "expectedDepartureTime": "2026-11-02T11:48:00+05:30",
+          "delayMinutes": 18
+        }
+      },
+      {
+        "train": {
+          "number": "91001",
+          "name": "Test Place 4",
+          "type": "Train on Demand",
+          "source": "TAAD",
+          "destination": "TAAE",
+          "runDays": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sun"
+          ]
+        },
+        "stop": {
+          "sequence": 3,
+          "arrival": "11:30",
+          "departure": "11:40",
+          "day": 1,
+          "distance": 3.3,
+          "isHalt": true,
+          "platform": "7"
+        },
+        "live": {
+          "type": "at-station",
+          "startDate": "2026-11-02",
+          "expectedArrivalTime": "2026-11-02T11:44:00+05:30",
+          "expectedDepartureTime": "2026-11-02T11:54:00+05:30",
+          "delayMinutes": 14
+        }
+      },
+      {
+        "train": {
+          "number": "91002",
+          "name": "Test Place 5",
+          "type": "Mail/Express",
+          "source": "TAAA",
+          "destination": "TAAF",
+          "runDays": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat"
+          ]
+        },
+        "stop": {
+          "sequence": 1,
+          "arrival": null,
+          "departure": "10:45",
+          "day": 1,
+          "distance": 0,
+          "isHalt": true,
+          "platform": "9"
+        },
+        "live": {
+          "type": "not-started",
+          "startDate": "2026-11-02",
+          "expectedDepartureTime": "2026-11-02T11:48:00+05:30",
+          "delayMinutes": 63
+        }
+      },
+      {
+        "train": {
+          "number": "91003",
+          "name": "Test Place 6",
+          "type": "Jan Shatabdi Express",
+          "source": "TAAG",
+          "destination": "TAAA",
+          "runDays": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat"
+          ]
+        },
+        "stop": {
+          "sequence": 53,
+          "arrival": "11:05",
+          "departure": null,
+          "day": 1,
+          "distance": 305,
+          "isHalt": true,
+          "platform": "2"
+        },
+        "live": {
+          "type": "upcoming",
+          "startDate": "2026-11-02",
+          "expectedArrivalTime": "2026-11-02T11:49:00+05:30",
+          "delayMinutes": 44
+        }
+      },
+      {
+        "train": {
+          "number": "91004",
+          "name": "Test Place 7",
+          "type": "Train on Demand",
+          "source": "TAAH",
+          "destination": "TAAA",
+          "runDays": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat"
+          ]
+        },
+        "stop": {
+          "sequence": 103,
+          "arrival": "10:00",
+          "departure": null,
+          "day": 2,
+          "distance": 655.1,
+          "isHalt": true,
+          "platform": null
+        },
+        "live": {
+          "type": "upcoming",
+          "startDate": "2026-11-01",
+          "expectedArrivalTime": "2026-11-02T11:53:00+05:30",
+          "delayMinutes": 113
+        }
+      },
+      {
+        "train": {
+          "number": "91005",
+          "name": "Test Place 8",
+          "type": "Jan Shatabdi Express",
+          "source": "TAAI",
+          "destination": "TAAA",
+          "runDays": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat"
+          ]
+        },
+        "stop": {
+          "sequence": 63,
+          "arrival": "11:45",
+          "departure": null,
+          "day": 1,
+          "distance": 430.1,
+          "isHalt": true,
+          "platform": "9"
+        },
+        "live": {
+          "type": "upcoming",
+          "startDate": "2026-11-02",
+          "expectedArrivalTime": "2026-11-02T11:55:00+05:30",
+          "delayMinutes": 10
+        }
+      }
+    ],
+    "count": 32
+  },
+  "meta": {
+    "timestamp": "2026-11-02T11:51:58+05:30",
+    "traceId": "00000000-0000-0000-0000-000000000000",
+    "source": "hybrid",
+    "executionTime": 16
+  }
+}

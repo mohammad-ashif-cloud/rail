@@ -14,7 +14,7 @@ class TrainLiveStatus extends Model
 
     protected $fillable = [
         'journey_id', 'provider_id', 'latitude', 'longitude', 'speed_kmh', 'delay_minutes', 'location_type',
-        'last_station_id', 'next_station_id', 'next_scheduled_arrival', 'status_text', 'last_reported_at',
+        'last_station_id', 'last_station_reported', 'next_station_id', 'next_scheduled_arrival', 'status_text', 'last_reported_at',
     ];
 
     protected function casts(): array
@@ -25,6 +25,7 @@ class TrainLiveStatus extends Model
             'speed_kmh' => 'integer',
             'delay_minutes' => 'integer',
             'location_type' => LocationType::class,
+            'last_station_reported' => 'boolean',
             'next_scheduled_arrival' => 'immutable_datetime',
             'last_reported_at' => 'datetime',
         ];

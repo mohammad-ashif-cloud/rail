@@ -6,6 +6,7 @@ import { Html, OrbitControls, Stars } from '@react-three/drei';
 import { homeView, latLngToVector } from '@/lib/geo';
 import type { RadarNetwork, RadarTrain } from '@/lib/api/types';
 import { useRadarStore } from '@/store/radarStore';
+import { TrainTooltip } from '../TrainTooltip';
 import { CameraRig } from './CameraRig';
 import { Earth } from './Earth';
 import { NetworkLines } from './NetworkLines';
@@ -32,7 +33,7 @@ function HoverLabel() {
   if (!hover) return null;
   return (
     <Html position={hover.position} zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
-      <div className="rv-radar-tooltip">{hover.label}</div>
+      <div className="rv-radar-tooltip">{hover.train ? <TrainTooltip {...hover.train} /> : hover.label}</div>
     </Html>
   );
 }

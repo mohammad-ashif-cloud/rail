@@ -79,8 +79,16 @@ class ProviderManager
      */
     public function liveStatus(string $trainNumber, CarbonImmutable $journeyDate, ?string $only = null): ?array
     {
-        foreach ($this->available() as ['model' => $model, 'adapter' => $adapter]) {
+        $available = $this->available();
+        // With a real provider configured, "no observation" is an answer: the demo provider never fills in for it
+        // (it would replace real data with a timetable projection). The demo is for environments without one.
+        $realConfigured = collect($available)->contains(fn ($e) => ! $e['adapter']->isDemo());
+
+        foreach ($available as ['model' => $model, 'adapter' => $adapter]) {
             if ($only !== null && $adapter->key() !== $only) {
+                continue;
+            }
+            if ($realConfigured && $adapter->isDemo() && $only === null) {
                 continue;
             }
             if ($this->circuitOpen($model) || $this->paused($adapter)) {
@@ -109,6 +117,31 @@ class ProviderManager
         }
 
         return null;
+    }
+
+    /**
+     * One request to a provider's wider API (anything but live status), with the same protection as
+     * live status: active + configured check, circuit breaker, provider back-off, daily budget and sync log.
+     * Caching is up to the caller.
+     *
+     * @param  string  $endpoint  logged as-is: it must never contain personal data (e.g. a PNR)
+     * @return mixed|false the callback result, or false when the provider is unavailable or the call failed
+     */
+    public function guarded(string $key, string $endpoint, callable $callback): mixed
+    {
+        foreach ($this->available('api') as ['model' => $model, 'adapter' => $adapter]) {
+            if ($adapter->key() !== $key) {
+                continue;
+            }
+            if ($this->circuitOpen($model) || $this->paused($adapter) || $this->budgetRemaining($adapter) === 0) {
+                return false;
+            }
+            $this->countCall($adapter);
+
+            return $this->call($model, $adapter, $endpoint, $callback);
+        }
+
+        return false;
     }
 
     /**

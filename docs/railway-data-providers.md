@@ -71,6 +71,59 @@ Enabling: set `RAILRADAR_ENABLED=true` and `RAILRADAR_API_KEY=…` in `backend/.
 server), then `.v.cmd restart`. **Before production:** read railradar.in/terms for public display and
 redistribution rights and confirm the attribution wording.
 
+### Full API coverage (2026-11-02)
+
+`App\Domain\Providers\RailRadar\RailRadarClient` has one method per documented endpoint (38). Every call goes through
+`ProviderManager::guarded()` (circuit breaker, back-off, the shared daily budget, sync log) and is cached server-side.
+Sync logs record the endpoint *name* (e.g. `pnr.status`), never the URL. Each RailVerse endpoint answers 200 with
+`meta.status` = `ok | not_found | unavailable | disabled`, so a provider outage never looks like a missing train.
+
+| RailVerse API | RailRadar endpoint | Cache | Used for |
+| --- | --- | --- | --- |
+| `GET trains/{n}/schedule` | `GET trains/{n}` | 24 h | Running days (calendar, `runs_on_date` in live status), platforms, classes |
+| `GET trains/{n}/track` | `GET trains/{n}/route?format=geojson` | 7 d | Route map follows the railway track (points outside India dropped) |
+| `GET trains/{n}/punctuality` | `GET trains/{n}/delay` | 12 h | Average delays (NTES 7-day rolling) |
+| `GET trains/{n}/coaches[?station=]` | `GET trains/{n}/coaches[/{station}]` | 24 h | Coach order (the ~700 KB payload is trimmed before caching) |
+| `GET trains/{n}/seats` | `GET trains/{n}/seats` | 5 min | Seat calendar (`throttle:tools`) |
+| `GET trains/{n}/fare` | `GET trains/{n}/fare` | 6 h | Fare breakdown (`throttle:tools`) |
+| `GET disruptions[/summary]`, `GET trains/{n}/disruptions` | `GET trains/exceptions[/summary]` | 10 min | Disruptions page; train-page notice (filtered from the cached list) |
+| `GET stations/{code}/live` | `GET stations/{code}/live` | 2 min | Live board next to the 2016 timetable |
+| `GET routes/between/current` | `GET trains/between/{from}/{to}` | 24 h (live: 2 min) | Current timetable on the Routes page |
+| `GET lookup?kind=trains\|stations` | `GET lookup/search/*` | 24 h | Autocomplete; flags what has a RailVerse page |
+| `POST pnr`, `POST pnr/prediction` | `GET pnr/{pnr}[/prediction]` | never | PNR page (`throttle:pnr`) |
+
+Client-only (no RailVerse endpoint yet): journey planner and overlay, station timetable board, the lookup directories
+(NTES, compressed, PRS, suburban) and the legacy feeds. Their parameters are passed through unverified.
+
+Verified against real responses on 2026-11-02 (sanitised fixtures in `tests/Fixtures/railradar/`). Findings beyond the
+docs: route stop `provenance` is `observed` / `predicted` / absent; `currentLocation.coordinates` with
+`includeCoordinates` is the *station's* location, not GPS; seat `statusCode` also returns `REGRET`; between-live
+`live.type` includes `not-running`. **PNR is mapped from the docs only** (no real PNR was used), and the UI flags it
+as unverified.
+
+Running days: when the current timetable says the train does not start on the selected weekday and there is no
+provider observation for that date, the journey page shows "Not scheduled on this date" and no timetable position.
+A reported run always wins over the timetable.
+
+PNR privacy: the PNR travels in a POST body (never a URL, so never in access logs), results are `Cache-Control:
+no-store`, nothing is stored, and the page keeps the PNR out of the address bar.
+
+## Nearby trains on a route
+
+`GET /api/v1/trains/{n}/nearby-trains?date=&limit=&direction=all|same|opposite` (`NearbyTrainsService`,
+`RouteOverlapService`). Only for a journey in progress (`meta.status = not_current` otherwise).
+
+- **Candidates:** trains sharing a run of at least `min_shared_stations` consecutive stations with the route
+  (one common station never counts), at least `min_shared_km` and `min_overlap_percent` of the route; a run ends
+  at an off-route stop or a gap over `max_gap_km`. Cached per train for a day (`config/railverse.php` `nearby`).
+- **Positions:** a stored provider observation newer than the stale threshold (from tracking sync and earlier
+  page views) → else a timetable projection for a journey that would be under way now (labelled; running days
+  unverified) → else none. No provider request is made per candidate. DEMO observations count as timetable.
+- **Classification:** along-route progress (chainage) on the selected route, never coordinate comparison.
+  Chainage is accumulated from station coordinates because the open dataset has no route kilometres: it is an
+  approximation. `distance_from_selected_km` is only given when both positions come from the provider.
+- Cancelled journeys (from the cached exceptions list) are left out. Responses are cached 60 s.
+
 ## Demo provider
 
 `DemoProvider` exists to exercise the pipeline in development. It returns timetable projections, declares them

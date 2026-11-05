@@ -1,0 +1,92 @@
+{
+  "success": true,
+  "data": {
+    "trainNumber": "91000",
+    "format": "geojson",
+    "stops": [
+      {
+        "sequence": 1,
+        "code": "TAAA",
+        "name": "Test Place 1",
+        "lat": 20.64925,
+        "lng": 75.31503
+      },
+      {
+        "sequence": 2,
+        "code": "TAAB",
+        "name": "Test Place 2",
+        "lat": 20.66147,
+        "lng": 75.3294
+      },
+      {
+        "sequence": 3,
+        "code": "TAAC",
+        "name": "Test Place 3",
+        "lat": 20.67408,
+        "lng": 75.36456
+      },
+      {
+        "sequence": 4,
+        "code": "TAAD",
+        "name": "Test Place 4",
+        "lat": 20.6529,
+        "lng": 75.4284
+      },
+      {
+        "sequence": 5,
+        "code": "TAAE",
+        "name": "Test Place 5",
+        "lat": 20.6267,
+        "lng": 75.46176
+      },
+      {
+        "sequence": 6,
+        "code": "TAAF",
+        "name": "Test Place 6",
+        "lat": 20.5875,
+        "lng": 75.49581
+      }
+    ],
+    "geojson": {
+      "type": "Feature",
+      "properties": {
+        "trainNumber": "91000"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            75.0,
+            20.0
+          ],
+          [
+            75.05,
+            20.05
+          ],
+          [
+            75.1,
+            20.1
+          ],
+          [
+            75.15,
+            20.15
+          ],
+          [
+            75.2,
+            20.2
+          ],
+          [
+            75.25,
+            20.25
+          ]
+        ]
+      }
+    }
+  },
+  "meta": {
+    "timestamp": "2026-11-02T11:51:00+05:30",
+    "traceId": "00000000-0000-0000-0000-000000000000",
+    "source": "database",
+    "executionTime": 12
+  }
+}

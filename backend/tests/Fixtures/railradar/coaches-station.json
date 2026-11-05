@@ -1,0 +1,743 @@
+{
+  "success": true,
+  "data": {
+    "trainNumber": "91000",
+    "trainName": "Test Train 1",
+    "station": {
+      "code": "TAAA",
+      "name": "Test Place 2",
+      "platform": "1"
+    },
+    "reversal": false,
+    "totalCoaches": 23,
+    "formation": "ENG-LPR-A5-A4-A3-A2-A1-AE1-H1-PC-B11-B10-B9-B8-B7-B6-B5-B4-B3-B2-B1-LPR-VP",
+    "rake": [
+      {
+        "position": 1,
+        "code": "ENG",
+        "classType": "LOCO",
+        "className": "Test Place 3",
+        "category": "loco",
+        "totalBerths": 0,
+        "hasSeats": false
+      },
+      {
+        "position": 2,
+        "code": "LPR",
+        "classType": "EOG",
+        "className": "Test Place 4",
+        "category": "slrd",
+        "totalBerths": 0,
+        "hasSeats": false
+      },
+      {
+        "position": 3,
+        "code": "A5",
+        "classType": "2A",
+        "className": "Test Place 5",
+        "category": "2a",
+        "totalBerths": 54,
+        "hasSeats": true
+      },
+      {
+        "position": 4,
+        "code": "A4",
+        "classType": "2A",
+        "className": "Test Place 5",
+        "category": "2a",
+        "totalBerths": 54,
+        "hasSeats": true
+      },
+      {
+        "position": 5,
+        "code": "A3",
+        "classType": "2A",
+        "className": "Test Place 5",
+        "category": "2a",
+        "totalBerths": 54,
+        "hasSeats": true
+      },
+      {
+        "position": 6,
+        "code": "A2",
+        "classType": "2A",
+        "className": "Test Place 5",
+        "category": "2a",
+        "totalBerths": 54,
+        "hasSeats": true
+      }
+    ],
+    "blueprints": {
+      "2A": {
+        "classCode": "2A",
+        "className": "Test Place 6",
+        "totalBerths": 54,
+        "hasSeats": true,
+        "cabins": [
+          {
+            "cabinNumber": 1,
+            "main": [
+              {
+                "number": 1,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 2,
+                "type": "UB",
+                "name": "Test Place 8"
+              },
+              {
+                "number": 3,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 4,
+                "type": "UB",
+                "name": "Test Place 8"
+              }
+            ],
+            "side": [
+              {
+                "number": 5,
+                "type": "SL",
+                "name": "Test Place 9"
+              },
+              {
+                "number": 6,
+                "type": "SU",
+                "name": "Test Place 10"
+              }
+            ]
+          },
+          {
+            "cabinNumber": 2,
+            "main": [
+              {
+                "number": 7,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 8,
+                "type": "UB",
+                "name": "Test Place 8"
+              },
+              {
+                "number": 9,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 10,
+                "type": "UB",
+                "name": "Test Place 8"
+              }
+            ],
+            "side": [
+              {
+                "number": 11,
+                "type": "SL",
+                "name": "Test Place 9"
+              },
+              {
+                "number": 12,
+                "type": "SU",
+                "name": "Test Place 10"
+              }
+            ]
+          },
+          {
+            "cabinNumber": 3,
+            "main": [
+              {
+                "number": 13,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 14,
+                "type": "UB",
+                "name": "Test Place 8"
+              },
+              {
+                "number": 15,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 16,
+                "type": "UB",
+                "name": "Test Place 8"
+              }
+            ],
+            "side": [
+              {
+                "number": 17,
+                "type": "SL",
+                "name": "Test Place 9"
+              },
+              {
+                "number": 18,
+                "type": "SU",
+                "name": "Test Place 10"
+              }
+            ]
+          },
+          {
+            "cabinNumber": 4,
+            "main": [
+              {
+                "number": 19,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 20,
+                "type": "UB",
+                "name": "Test Place 8"
+              },
+              {
+                "number": 21,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 22,
+                "type": "UB",
+                "name": "Test Place 8"
+              }
+            ],
+            "side": [
+              {
+                "number": 23,
+                "type": "SL",
+                "name": "Test Place 9"
+              },
+              {
+                "number": 24,
+                "type": "SU",
+                "name": "Test Place 10"
+              }
+            ]
+          },
+          {
+            "cabinNumber": 5,
+            "main": [
+              {
+                "number": 25,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 26,
+                "type": "UB",
+                "name": "Test Place 8"
+              },
+              {
+                "number": 27,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 28,
+                "type": "UB",
+                "name": "Test Place 8"
+              }
+            ],
+            "side": [
+              {
+                "number": 29,
+                "type": "SL",
+                "name": "Test Place 9"
+              },
+              {
+                "number": 30,
+                "type": "SU",
+                "name": "Test Place 10"
+              }
+            ]
+          },
+          {
+            "cabinNumber": 6,
+            "main": [
+              {
+                "number": 31,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 32,
+                "type": "UB",
+                "name": "Test Place 8"
+              },
+              {
+                "number": 33,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 34,
+                "type": "UB",
+                "name": "Test Place 8"
+              }
+            ],
+            "side": [
+              {
+                "number": 35,
+                "type": "SL",
+                "name": "Test Place 9"
+              },
+              {
+                "number": 36,
+                "type": "SU",
+                "name": "Test Place 10"
+              }
+            ]
+          }
+        ]
+      },
+      "1A": {
+        "classCode": "1A",
+        "className": "Test Place 11",
+        "totalBerths": 24,
+        "hasSeats": true,
+        "cabins": [
+          {
+            "cabinNumber": 1,
+            "main": [
+              {
+                "number": 1,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 2,
+                "type": "UB",
+                "name": "Test Place 8"
+              },
+              {
+                "number": 3,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 4,
+                "type": "UB",
+                "name": "Test Place 8"
+              }
+            ],
+            "side": []
+          },
+          {
+            "cabinNumber": 2,
+            "main": [
+              {
+                "number": 5,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 6,
+                "type": "UB",
+                "name": "Test Place 8"
+              },
+              {
+                "number": 7,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 8,
+                "type": "UB",
+                "name": "Test Place 8"
+              }
+            ],
+            "side": []
+          },
+          {
+            "cabinNumber": 3,
+            "main": [
+              {
+                "number": 9,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 10,
+                "type": "UB",
+                "name": "Test Place 8"
+              },
+              {
+                "number": 11,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 12,
+                "type": "UB",
+                "name": "Test Place 8"
+              }
+            ],
+            "side": []
+          },
+          {
+            "cabinNumber": 4,
+            "main": [
+              {
+                "number": 13,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 14,
+                "type": "UB",
+                "name": "Test Place 8"
+              },
+              {
+                "number": 15,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 16,
+                "type": "UB",
+                "name": "Test Place 8"
+              }
+            ],
+            "side": []
+          },
+          {
+            "cabinNumber": 5,
+            "main": [
+              {
+                "number": 17,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 18,
+                "type": "UB",
+                "name": "Test Place 8"
+              }
+            ],
+            "side": []
+          },
+          {
+            "cabinNumber": 6,
+            "main": [
+              {
+                "number": 19,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 20,
+                "type": "UB",
+                "name": "Test Place 8"
+              }
+            ],
+            "side": []
+          }
+        ]
+      },
+      "3A": {
+        "classCode": "3A",
+        "className": "Test Place 12",
+        "totalBerths": 72,
+        "hasSeats": true,
+        "cabins": [
+          {
+            "cabinNumber": 1,
+            "main": [
+              {
+                "number": 1,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 2,
+                "type": "MB",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 3,
+                "type": "UB",
+                "name": "Test Place 8"
+              },
+              {
+                "number": 4,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 5,
+                "type": "MB",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 6,
+                "type": "UB",
+                "name": "Test Place 8"
+              }
+            ],
+            "side": [
+              {
+                "number": 7,
+                "type": "SL",
+                "name": "Test Place 9"
+              },
+              {
+                "number": 8,
+                "type": "SU",
+                "name": "Test Place 10"
+              }
+            ]
+          },
+          {
+            "cabinNumber": 2,
+            "main": [
+              {
+                "number": 9,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 10,
+                "type": "MB",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 11,
+                "type": "UB",
+                "name": "Test Place 8"
+              },
+              {
+                "number": 12,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 13,
+                "type": "MB",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 14,
+                "type": "UB",
+                "name": "Test Place 8"
+              }
+            ],
+            "side": [
+              {
+                "number": 15,
+                "type": "SL",
+                "name": "Test Place 9"
+              },
+              {
+                "number": 16,
+                "type": "SU",
+                "name": "Test Place 10"
+              }
+            ]
+          },
+          {
+            "cabinNumber": 3,
+            "main": [
+              {
+                "number": 17,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 18,
+                "type": "MB",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 19,
+                "type": "UB",
+                "name": "Test Place 8"
+              },
+              {
+                "number": 20,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 21,
+                "type": "MB",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 22,
+                "type": "UB",
+                "name": "Test Place 8"
+              }
+            ],
+            "side": [
+              {
+                "number": 23,
+                "type": "SL",
+                "name": "Test Place 9"
+              },
+              {
+                "number": 24,
+                "type": "SU",
+                "name": "Test Place 10"
+              }
+            ]
+          },
+          {
+            "cabinNumber": 4,
+            "main": [
+              {
+                "number": 25,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 26,
+                "type": "MB",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 27,
+                "type": "UB",
+                "name": "Test Place 8"
+              },
+              {
+                "number": 28,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 29,
+                "type": "MB",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 30,
+                "type": "UB",
+                "name": "Test Place 8"
+              }
+            ],
+            "side": [
+              {
+                "number": 31,
+                "type": "SL",
+                "name": "Test Place 9"
+              },
+              {
+                "number": 32,
+                "type": "SU",
+                "name": "Test Place 10"
+              }
+            ]
+          },
+          {
+            "cabinNumber": 5,
+            "main": [
+              {
+                "number": 33,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 34,
+                "type": "MB",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 35,
+                "type": "UB",
+                "name": "Test Place 8"
+              },
+              {
+                "number": 36,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 37,
+                "type": "MB",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 38,
+                "type": "UB",
+                "name": "Test Place 8"
+              }
+            ],
+            "side": [
+              {
+                "number": 39,
+                "type": "SL",
+                "name": "Test Place 9"
+              },
+              {
+                "number": 40,
+                "type": "SU",
+                "name": "Test Place 10"
+              }
+            ]
+          },
+          {
+            "cabinNumber": 6,
+            "main": [
+              {
+                "number": 41,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 42,
+                "type": "MB",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 43,
+                "type": "UB",
+                "name": "Test Place 8"
+              },
+              {
+                "number": 44,
+                "type": "LB",
+                "name": "Test Place 7"
+              },
+              {
+                "number": 45,
+                "type": "MB",
+                "name": "Test Place 13"
+              },
+              {
+                "number": 46,
+                "type": "UB",
+                "name": "Test Place 8"
+              }
+            ],
+            "side": [
+              {
+                "number": 47,
+                "type": "SL",
+                "name": "Test Place 9"
+              },
+              {
+                "number": 48,
+                "type": "SU",
+                "name": "Test Place 10"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "meta": {
+    "timestamp": "2026-11-02T11:52:07+05:30",
+    "traceId": "00000000-0000-0000-0000-000000000000",
+    "source": "database",
+    "executionTime": 8
+  }
+}

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Domain\Providers\Models\RailwayProvider;
 use App\Domain\Railway\Enums\LocationType;
+use App\Domain\Stations\Models\Station;
 use App\Domain\Tracking\Models\TrainJourney;
 use App\Domain\Tracking\Models\TrainLiveStatus;
 use Carbon\CarbonImmutable;
@@ -21,16 +22,25 @@ class RadarApiTest extends TestCase
         $this->seedProviders();
     }
 
-    private function liveStatus(string $number, string $provider, LocationType $type, CarbonImmutable $at): void
+    /**
+     * @param  array<string, mixed>  $train  Train attributes.
+     * @param  array<string, mixed>  $live  Extra live status columns; `next_station_code` resolves to the station id.
+     */
+    private function liveStatus(string $number, string $provider, LocationType $type, CarbonImmutable $at, array $train = [], array $live = []): void
     {
-        $train = $this->makeTrain($number, [['TR'.substr($number, -2).'A', 20, 75, null, '10:00:00'], ['TR'.substr($number, -2).'B', 21, 76, '11:00:00', null]]);
-        $journey = TrainJourney::query()->create(['train_id' => $train->id, 'journey_date' => '2026-10-31', 'running_status' => 'running']);
+        $model = $this->makeTrain($number, [['TR'.substr($number, -2).'A', 20, 75, null, '10:00:00'], ['TR'.substr($number, -2).'B', 21, 76, '11:00:00', null]], $train);
+        $journey = TrainJourney::query()->create(['train_id' => $model->id, 'journey_date' => '2026-10-31', 'running_status' => 'running']);
+        if (isset($live['next_station_code'])) {
+            $live['next_station_id'] = Station::query()->where('code', $live['next_station_code'])->value('id');
+            unset($live['next_station_code']);
+        }
         TrainLiveStatus::query()->create([
             'journey_id' => $journey->id,
             'provider_id' => RailwayProvider::query()->where('key', $provider)->value('id'),
             'latitude' => 20.5, 'longitude' => 75.5,
             'location_type' => $type,
             'last_reported_at' => $at,
+            ...$live,
         ]);
     }
 
@@ -65,6 +75,40 @@ class RadarApiTest extends TestCase
         $this->assertTrue($rows['90012']['is_demo']);
         $this->assertSame('scheduled', $rows['90012']['location_type']);
         $this->assertArrayNotHasKey('90013', $rows->all());
+    }
+
+    public function test_trains_carry_category_and_next_station_only_when_reported(): void
+    {
+        $now = CarbonImmutable::now();
+        $this->liveStatus('90021', 'railradar', LocationType::Estimated, $now->subMinutes(2), ['train_type' => 'Raj'], [
+            'next_station_code' => 'TR21B', 'next_scheduled_arrival' => $now->addMinutes(30), 'delay_minutes' => 12,
+        ]);
+        $this->liveStatus('90022', 'railradar', LocationType::Reported, $now->subMinutes(2), ['train_type' => null, 'name' => 'Test Local']);
+        $this->liveStatus('90023', 'demo', LocationType::Scheduled, $now->subMinute(), ['train_type' => 'SF'], [
+            'next_station_code' => 'TR23B', 'next_scheduled_arrival' => $now->addMinutes(30), 'delay_minutes' => 5,
+        ]);
+
+        $rows = collect($this->getJson('/api/v1/radar/trains')->assertOk()->json('data'))->keyBy('train_number');
+
+        $this->assertSame('rajdhani', $rows['90021']['category']);
+        $this->assertSame('dataset_type', $rows['90021']['category_basis']);
+        // Category and position reliability stay separate.
+        $this->assertSame('estimated', $rows['90021']['location_type']);
+        $this->assertSame('Test Station TR21B', $rows['90021']['next_station_name']);
+        $this->assertSame('RailRadar API', $rows['90021']['provider_name']);
+        $expected = CarbonImmutable::parse($rows['90021']['next_scheduled_arrival'])->addMinutes(12);
+        $this->assertTrue($expected->equalTo(CarbonImmutable::parse($rows['90021']['next_expected_arrival'])));
+
+        $this->assertSame('unknown', $rows['90022']['category']);
+        $this->assertSame('none', $rows['90022']['category_basis']);
+        $this->assertNull($rows['90022']['next_station_code']);
+        $this->assertNull($rows['90022']['next_scheduled_arrival']);
+        $this->assertNull($rows['90022']['next_expected_arrival']);
+
+        // Demo data never gets an expected arrival, even with a delay.
+        $this->assertSame('superfast', $rows['90023']['category']);
+        $this->assertNotNull($rows['90023']['next_scheduled_arrival']);
+        $this->assertNull($rows['90023']['next_expected_arrival']);
     }
 
     public function test_trains_is_empty_without_any_provider_data(): void

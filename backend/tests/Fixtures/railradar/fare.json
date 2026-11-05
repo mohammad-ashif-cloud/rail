@@ -1,0 +1,29 @@
+{
+  "success": true,
+  "data": {
+    "trainNumber": "91000",
+    "trainName": "Test Train 1",
+    "distance": 1384,
+    "breakdown": {
+      "baseFare": 1820,
+      "reservationCharge": 40,
+      "superfastCharge": 45,
+      "tatkalFare": 0,
+      "goodsServiceTax": 132,
+      "cateringCharge": 400,
+      "dynamicFare": 728,
+      "otherCharge": 0,
+      "totalFare": 3165,
+      "fuelAmount": 0,
+      "totalConcession": 0,
+      "wpServiceTax": 0
+    },
+    "generatedAt": "2026-11-02T11:52:04+05:30"
+  },
+  "meta": {
+    "timestamp": "2026-11-02T11:52:04+05:30",
+    "traceId": "00000000-0000-0000-0000-000000000000",
+    "source": "prs",
+    "executionTime": 202
+  }
+}

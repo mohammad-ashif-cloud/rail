@@ -1,0 +1,19 @@
+{
+  "success": true,
+  "data": {
+    "total": 178,
+    "cancelled": 46,
+    "partiallyCancelled": 31,
+    "partialSource": 14,
+    "partialDestination": 17,
+    "diverted": 6,
+    "rescheduled": 90,
+    "updatedAt": "2026-11-02T06:20:50.227Z"
+  },
+  "meta": {
+    "timestamp": "2026-11-02T11:51:03+05:30",
+    "traceId": "00000000-0000-0000-0000-000000000000",
+    "source": "database",
+    "executionTime": 13
+  }
+}

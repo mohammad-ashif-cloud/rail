@@ -13,6 +13,7 @@ use App\Domain\Stations\Models\Station;
 use App\Domain\Tracking\Data\ProjectedPosition;
 use App\Domain\Tracking\Models\TrainJourney;
 use App\Domain\Tracking\Models\TrainLiveStatus;
+use App\Domain\Tracking\Models\TrainStationEvent;
 use App\Domain\Tracking\Models\TrainStatusHistory;
 use App\Domain\Trains\Models\Train;
 use Illuminate\Support\Facades\DB;
@@ -46,12 +47,24 @@ class JourneyRecorder
         $stations = $codes ? Station::query()->whereIn('code', $codes)->pluck('id', 'code') : collect();
         $lastCode = $status->lastStationCode ?? $projection?->lastStop?->station?->code;
         $nextCode = $status->nextStationCode ?? $projection?->nextStop?->station?->code;
+        // A station the provider observed, as opposed to one filled in from the timetable projection.
+        $stationReported = $status->lastStationCode !== null
+            && $status->locationType === LocationType::Reported
+            && ! $adapter->isDemo();
 
-        $live = DB::transaction(function () use ($train, $status, $model, $lat, $lng, $type, $stations, $lastCode, $nextCode) {
+        $events = $adapter->isDemo() ? [] : $status->stationEvents;
+
+        $live = DB::transaction(function () use ($train, $status, $model, $lat, $lng, $type, $stations, $lastCode, $nextCode, $stationReported, $events, $adapter) {
             $journey = TrainJourney::query()->firstOrCreate(
                 ['train_id' => $train->id, 'journey_date' => $status->journeyDate],
                 ['running_status' => RunningStatus::Unknown],
             );
+
+            $previous = TrainLiveStatus::query()->where('journey_id', $journey->id)->first();
+            // Demo data never replaces another provider's observation of the same journey.
+            if ($adapter->isDemo() && $previous !== null && $previous->provider_id !== null && $previous->provider_id !== $model->id) {
+                return $previous;
+            }
 
             $journey->running_status = $status->runningStatus;
             if ($status->runningStatus === RunningStatus::Running && $journey->started_at === null) {
@@ -61,8 +74,6 @@ class JourneyRecorder
                 $journey->completed_at = $status->reportedAt;
             }
             $journey->save();
-
-            $previous = TrainLiveStatus::query()->where('journey_id', $journey->id)->first();
 
             $live = TrainLiveStatus::query()->updateOrCreate(
                 ['journey_id' => $journey->id],
@@ -74,6 +85,7 @@ class JourneyRecorder
                     'delay_minutes' => $status->delayMinutes,
                     'location_type' => $type,
                     'last_station_id' => $lastCode ? $stations[$lastCode] ?? null : null,
+                    'last_station_reported' => $stationReported,
                     'next_station_id' => $nextCode ? $stations[$nextCode] ?? null : null,
                     // Only meaningful together with the provider's own next station.
                     'next_scheduled_arrival' => $status->nextStationCode !== null ? $status->nextScheduledArrival : null,
@@ -81,6 +93,21 @@ class JourneyRecorder
                     'last_reported_at' => $status->reportedAt,
                 ],
             );
+
+            foreach ($events as $event) {
+                $row = TrainStationEvent::query()->firstOrNew(
+                    ['journey_id' => $journey->id, 'sequence' => $event['sequence'], 'station_code' => $event['code']],
+                );
+                // A later report may omit a time an earlier one carried: keep what is known.
+                $row->fill(array_filter([
+                    'provider_id' => $model->id,
+                    'actual_arrival' => $event['actual_arrival'],
+                    'actual_departure' => $event['actual_departure'],
+                    'arrival_delay_minutes' => $event['arrival_delay'],
+                    'departure_delay_minutes' => $event['departure_delay'],
+                    'recorded_at' => $status->reportedAt,
+                ], fn ($v) => $v !== null))->save();
+            }
 
             if ($this->changed($previous, $live)) {
                 TrainStatusHistory::create([

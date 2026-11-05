@@ -108,13 +108,25 @@ class TrainApiTest extends TestCase
             ->assertJsonPath('data.location.latitude', null);
     }
 
-    public function test_live_validates_journey_date_window(): void
+    public function test_live_validates_journey_date(): void
+    {
+        $this->makeLine('90001');
+
+        $this->getJson('/api/v1/trains/90001/live?date=not-a-date')->assertStatus(422);
+        $this->getJson('/api/v1/trains/90001/live?date=2026-02-30')->assertStatus(422);
+        $this->getJson('/api/v1/trains/90001/live?date=31-10-2026')->assertStatus(422);
+        $this->getJson('/api/v1/trains/90001/live?date=1999-12-31')->assertStatus(422);
+        $this->getJson('/api/v1/trains/90001/live?date=2100-01-01')->assertStatus(422);
+    }
+
+    public function test_live_accepts_past_and_future_dates_without_a_clock_based_window(): void
     {
         $this->makeLine('90001');
         $today = RailwayClock::today();
 
-        $this->getJson('/api/v1/trains/90001/live?date=not-a-date')->assertStatus(422);
-        $this->getJson('/api/v1/trains/90001/live?date='.$today->addDays(5)->format('Y-m-d'))->assertStatus(422);
-        $this->getJson('/api/v1/trains/90001/live?date='.$today->subDays(10)->format('Y-m-d'))->assertStatus(422);
+        $this->getJson('/api/v1/trains/90001/live?date='.$today->subDays(30)->format('Y-m-d'))
+            ->assertOk()->assertJsonPath('data.phase', 'past');
+        $this->getJson('/api/v1/trains/90001/live?date='.$today->addDays(60)->format('Y-m-d'))
+            ->assertOk()->assertJsonPath('data.phase', 'future');
     }
 }

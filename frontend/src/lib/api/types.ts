@@ -59,10 +59,15 @@ export interface RouteGeometry {
   };
 }
 
+/** railradar = RailRadar's current timetable; dataset = the open dataset (about 2016). */
+export type TimetableSource = 'railradar' | 'dataset';
+
 export interface TrainRouteResponse {
   train: Train;
   stops: TrainStop[];
   geometry: RouteGeometry;
+  /** Which timetable the stops and times come from (one source for the whole route). */
+  timetable?: { source: TimetableSource; label: string; fetched_at: string | null };
 }
 
 export interface Freshness {
@@ -76,15 +81,48 @@ export interface ProviderRef {
   is_demo: boolean;
 }
 
+/** Where the journey date sits relative to now (backend JourneyPhase). */
+export type JourneyPhase = 'past' | 'current' | 'future';
+
+/**
+ * Evidence behind the station states, strongest first. Only `reported` confirms a station passage;
+ * `estimated` (timetable shifted by a reported delay) and `timetable` never do; `none` = no running data.
+ */
+export type TimelineBasis = 'reported' | 'estimated' | 'timetable' | 'none';
+
+export type StopState = 'passed' | 'current' | 'upcoming' | 'scheduled';
+
+/** One route point of the selected journey date. Times are ISO-8601 in IST with the actual calendar date. */
+export interface JourneyStop {
+  sequence: number;
+  station_code: string | null;
+  scheduled_arrival: string | null;
+  scheduled_departure: string | null;
+  state: StopState;
+  /** True only when the provider observed it (state passed/current with basis reported). */
+  confirmed: boolean;
+  /** Provider-reported actual times; never forecasts. */
+  actual_arrival: string | null;
+  actual_departure: string | null;
+  arrival_delay_minutes: number | null;
+  departure_delay_minutes: number | null;
+}
+
 export interface LiveStatus {
   train_number: string;
   journey_date: string;
+  phase: JourneyPhase;
+  phase_label: string;
+  /** Timetable behind the scheduled times and projections. */
+  timetable_source?: TimetableSource;
   running_status: RunningStatus;
   location: { type: LocationType; label: string; latitude: number | null; longitude: number | null };
   delay_minutes: number | null;
   speed_kmh: number | null;
   status_text: string | null;
   last_station: StationRef | null;
+  /** The provider itself reported last_station (not filled in from the timetable). */
+  last_station_reported: boolean;
   next_station:
     | (StationRef & {
         scheduled_arrival: string | null;
@@ -94,17 +132,47 @@ export interface LiveStatus {
       })
     | null;
   progress_percent: number | null;
+  timeline_basis: TimelineBasis;
+  stops: JourneyStop[];
+  /** route_distance = dataset distance to the reported station; estimated/timetable = elapsed scheduled time. */
+  progress: { percent: number | null; basis: 'route_distance' | 'estimated' | 'timetable' | null };
+  /** Set when the train is between two route points (not at a station). */
+  segment: { from: string | null; to: string | null } | null;
   provider: ProviderRef | null;
   last_reported_at: string | null;
   freshness: Freshness;
   running_days_verified: boolean;
+  /** From RailRadar's current timetable; null when running days are unknown. */
+  runs_on_date?: boolean | null;
+  running_days?: RunDay[] | null;
+  running_days_source?: string | null;
   notes: string[];
 }
+
+/** Service category from the backend classifier (see backend TrainClassifier). Independent of LocationType. */
+export type TrainCategory =
+  | 'vande_bharat'
+  | 'rajdhani'
+  | 'shatabdi'
+  | 'duronto'
+  | 'garib_rath'
+  | 'sampark_kranti'
+  | 'superfast'
+  | 'express'
+  | 'passenger'
+  | 'other'
+  | 'unknown';
+
+/** What decided the category: the dataset type code, an official brand in the name, or nothing (unknown). */
+export type TrainCategoryBasis = 'dataset_type' | 'train_name' | 'none';
 
 export interface RadarTrain {
   train_number: string;
   name: string;
   train_type: string | null;
+  /** Optional so an older API (or a missing field) degrades to "unknown". */
+  category?: TrainCategory | null;
+  category_basis?: TrainCategoryBasis | null;
   journey_date: string;
   running_status: RunningStatus;
   latitude: number;
@@ -113,7 +181,13 @@ export interface RadarTrain {
   delay_minutes: number | null;
   speed_kmh: number | null;
   next_station_code: string | null;
+  next_station_name?: string | null;
+  /** From the provider's current timetable only; null when it did not report one. */
+  next_scheduled_arrival?: string | null;
+  /** Scheduled + provider-reported delay; null otherwise (and always for demo data). */
+  next_expected_arrival?: string | null;
   provider_key: string | null;
+  provider_name?: string | null;
   is_demo: boolean;
   last_reported_at: string | null;
   freshness: Freshness;
@@ -178,10 +252,11 @@ export interface StationBoard {
     station: StationRef;
     window: { from: string; to: string };
     timezone: string;
-    live: null;
+    /** RailRadar live board; null when the provider is unavailable. */
+    live: LiveBoard | null;
     scheduled: BoardRow[];
   };
-  meta: { live_available: boolean; notice: string; source: string };
+  meta: { live_available: boolean; live: ProviderMeta | null; notice: string; source: string };
 }
 
 export interface BetweenRow {
@@ -238,4 +313,353 @@ export interface AppNotification {
   data: { message: string; train_number: string; location_type: LocationType; observed_at: string | null };
   read_at: string | null;
   created_at: string;
+}
+
+// ---- RailRadar-backed features (backend: TrainInsightsService, StationLiveBoardService, DisruptionService, PnrService) ----
+
+export type RunDay = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+export type ProviderStatus = 'ok' | 'not_found' | 'unavailable' | 'disabled';
+
+export interface ProviderMeta {
+  status: ProviderStatus;
+  provider: ProviderRef;
+  /** When RailVerse received it (UTC ISO 8601). */
+  fetched_at: string | null;
+  notice: string;
+  /** False = mapped from the provider's documentation only. */
+  verified_mapping: boolean;
+  message: string | null;
+}
+
+export interface ProviderPayload<T> {
+  data: T | null;
+  meta: ProviderMeta;
+}
+
+export interface ProviderStationRef {
+  code: string;
+  name: string | null;
+}
+
+export interface TrainSchedule {
+  train: {
+    number: string;
+    name: string | null;
+    type: string | null;
+    category: string | null;
+    source: ProviderStationRef | null;
+    destination: ProviderStationRef | null;
+    run_days: RunDay[] | null;
+    distance_km: number | null;
+    duration_minutes: number | null;
+    average_speed_kmh: number | null;
+    max_speed_kmh: number | null;
+    total_halts: number | null;
+    return_train: string | null;
+    classes: string[];
+    coach_position: string | null;
+  };
+  route: {
+    sequence: number | null;
+    station: ProviderStationRef | null;
+    arrival: string | null;
+    departure: string | null;
+    arrival_day: number | null;
+    departure_day: number | null;
+    distance_km: number | null;
+    is_halt: boolean | null;
+    platform: string | null;
+  }[];
+}
+
+export interface TrackGeometry {
+  /** [lng, lat] along the railway track. */
+  coordinates: [number, number][];
+}
+
+export interface Punctuality {
+  summary: {
+    average_arrival_delay_minutes: number | null;
+    average_departure_delay_minutes: number | null;
+    punctuality_percent: number | null;
+    max_delay_station: { code: string; name: string | null; delay_minutes: number | null } | null;
+  };
+  stations: {
+    sequence: number | null;
+    code: string | null;
+    name: string | null;
+    day: number | null;
+    scheduled_arrival: string | null;
+    scheduled_departure: string | null;
+    average_arrival_delay_minutes: number | null;
+    average_departure_delay_minutes: number | null;
+  }[];
+  basis: string;
+}
+
+export interface CoachFormation {
+  station: { code: string; name: string | null; platform: string | null } | null;
+  reversal: boolean | null;
+  total_coaches: number | null;
+  formation: string | null;
+  coaches: {
+    position: number | null;
+    code: string | null;
+    class_type: string | null;
+    class_name: string | null;
+    category: string | null;
+    is_extra: boolean;
+  }[];
+}
+
+export interface SeatAvailability {
+  train_number: string | null;
+  train_name: string | null;
+  class_code: string | null;
+  quota_code: string | null;
+  generated_at: string | null;
+  calendar: {
+    date: string;
+    status: string | null;
+    /** Seen: AVAILABLE, RAC, WAITLIST, REGRET. */
+    status_code: string | null;
+    is_available: boolean | null;
+    available_seats: number | null;
+    waitlist_number: number | null;
+    waitlist_type: string | null;
+  }[];
+}
+
+export interface FareQuote {
+  train_number: string | null;
+  train_name: string | null;
+  distance_km: number | null;
+  currency: 'INR';
+  total_fare: number;
+  breakdown: Record<string, number>;
+  generated_at: string | null;
+}
+
+export interface Disruption {
+  number: string;
+  name: string | null;
+  type: string | null;
+  journey_date: string | null;
+  source: ProviderStationRef | null;
+  destination: ProviderStationRef | null;
+  /** Seen: CANCELLED, PARTIALLY_CANCELLED, DIVERTED, RESCHEDULED, MULTIPLE. */
+  primary_type: string | null;
+  running_status: string | null;
+  message: string | null;
+  exceptions: { type: string; message: string | null }[];
+  rescheduled: {
+    station: ProviderStationRef | null;
+    new_departure_time: string | null;
+    new_departure_date: string | null;
+    delay_minutes: number | null;
+  } | null;
+  partially_cancelled: {
+    change: string | null;
+    cancelled_from: string | null;
+    cancelled_to: string | null;
+    new_station: string | null;
+    short_originated: boolean | null;
+    short_terminated: boolean | null;
+  } | null;
+  diverted: {
+    from: ProviderStationRef | null;
+    to: ProviderStationRef | null;
+    distance_km: number | null;
+    skipped_station_codes: string[];
+    via: { code: string; name: string | null; is_halt: boolean | null }[];
+  } | null;
+  updated_at: string | null;
+  /** RailVerse has a page for this train. */
+  in_dataset?: boolean;
+}
+
+export interface DisruptionSummary {
+  total: number | null;
+  cancelled: number | null;
+  partially_cancelled: number | null;
+  partial_source: number | null;
+  partial_destination: number | null;
+  diverted: number | null;
+  rescheduled: number | null;
+  updated_at: string | null;
+}
+
+export interface LiveBoard {
+  window: { from: string | null; to: string | null; hours_back: number | null; hours_ahead: number | null };
+  trains: {
+    number: string;
+    name: string | null;
+    type: string | null;
+    from: string | null;
+    to: string | null;
+    scheduled_arrival: string | null;
+    scheduled_departure: string | null;
+    day: number | null;
+    is_halt: boolean | null;
+    platform: string | null;
+    live: {
+      /** Seen: at-station, departed, upcoming, not-started. */
+      state: string | null;
+      journey_date: string | null;
+      expected_arrival: string | null;
+      expected_departure: string | null;
+      delay_minutes: number | null;
+    } | null;
+  }[];
+}
+
+export interface CurrentBetween {
+  from: ProviderStationRef | null;
+  to: ProviderStationRef | null;
+  trains: {
+    number: string;
+    name: string | null;
+    type: string | null;
+    run_days: RunDay[] | null;
+    departs: string | null;
+    departure_day: number | null;
+    arrives: string | null;
+    arrival_day: number | null;
+    distance_km: number | null;
+    duration_minutes: number | null;
+    halts_between: number | null;
+    live: {
+      type: string | null;
+      start_date: string | null;
+      expected_arrival: string | null;
+      platform: string | null;
+      delay_minutes: number | null;
+    } | null;
+  }[];
+}
+
+export interface ProviderTrainHit {
+  number: string;
+  name: string | null;
+  source: ProviderStationRef | null;
+  destination: ProviderStationRef | null;
+  run_days: RunDay[] | null;
+  in_dataset: boolean;
+}
+
+export interface ProviderStationHit {
+  code: string;
+  name: string | null;
+  city: string | null;
+  in_dataset: boolean;
+}
+
+export interface PnrStatus {
+  train: {
+    number: string | null;
+    name: string | null;
+    source: ProviderStationRef | null;
+    destination: ProviderStationRef | null;
+    boarding: ProviderStationRef | null;
+    reserved_to: ProviderStationRef | null;
+  };
+  journey: { date: string | null; class: string | null; quota: string | null; fare: string | null };
+  chart: { prepared: boolean | null; status: string | null };
+  passengers: {
+    number: number | null;
+    booking_status: string | null;
+    current_status: string | null;
+    coach: string | null;
+    berth: number | null;
+    berth_type: string | null;
+    confirmed: boolean | null;
+    rac: boolean | null;
+    waitlisted: boolean | null;
+    cancelled: boolean | null;
+  }[];
+}
+
+export interface PnrPrediction {
+  probability: number;
+  summary: string | null;
+  trends: { journey_date: string | null; final_status: string | null; train_number: string | null }[];
+}
+
+// ---- Nearby trains on a route (backend: NearbyTrainsService) ----
+
+export type RelativePosition = 'ahead' | 'behind' | 'level' | 'opposite' | 'unknown';
+
+export interface NearbyTrain {
+  number: string;
+  name: string;
+  from: StationRef | null;
+  to: StationRef | null;
+  /** Start date of the journey this position belongs to (IST). */
+  journey_date: string | null;
+  /** Relative to the selected train's direction of travel. */
+  direction: 'same' | 'opposite';
+  relative_position: RelativePosition;
+  /** Opposite direction only: still ahead of the selected train (coming towards it). */
+  approaching: boolean | null;
+  unknown_reason: 'no_position' | 'off_shared_route' | 'selected_position_unknown' | null;
+  position: {
+    latitude: number;
+    longitude: number;
+    /** reported / estimated come from the provider; scheduled is a timetable projection. */
+    source: LocationType;
+    label: string;
+    is_demo: boolean;
+    provider: string | null;
+    updated_at: string | null;
+    freshness: Freshness;
+    last_station: StationRef | null;
+    next_station: StationRef | null;
+    at_station: boolean;
+    /** Along the selected route, approximated from station coordinates. */
+    route_km: number | null;
+    /** The train could be anywhere on this length of the route (segment between stations). */
+    uncertainty_km: number | null;
+  } | null;
+  /** provider = both positions from the provider; mixed/timetable = no verified comparison. */
+  comparison_basis: 'provider' | 'mixed' | 'timetable' | null;
+  /** Only when both positions come from the provider. */
+  distance_from_selected_km: number | null;
+  shared_route: {
+    start_station: StationRef | null;
+    end_station: StationRef | null;
+    shared_km: number;
+    overlap_percent: number;
+    segments: number;
+  };
+}
+
+export interface NearbyTrainsResponse {
+  selected_train: {
+    number: string;
+    name: string;
+    journey_date: string;
+    direction: 'forward';
+    from: StationRef | null;
+    to: StationRef | null;
+    position: {
+      source: LocationType;
+      basis: TimelineBasis;
+      latitude: number | null;
+      longitude: number | null;
+      route_km: number | null;
+      is_demo: boolean;
+    } | null;
+  };
+  nearby_trains: NearbyTrain[];
+  meta: {
+    status: 'ok' | 'not_current' | 'selected_position_unknown';
+    message: string | null;
+    position_accuracy: 'none' | 'mixed' | LocationType;
+    counts: Partial<Record<RelativePosition, number>>;
+    matching_trains: number;
+    candidates_considered: number;
+    limit: number;
+    notes: string[];
+    generated_at: string;
+  };
 }

@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import type { CategoryFilter } from '@/lib/trains/categories';
+import type { TrainTooltipData } from '@/components/radar/TrainTooltip';
 
 export interface FocusTarget {
   lat: number;
@@ -16,6 +18,8 @@ export interface HoverInfo {
   id: string;
   label: string;
   position: [number, number, number];
+  /** Rich train details for the hover card. */
+  train?: TrainTooltipData;
 }
 
 export type RadarView = 'map' | 'globe';
@@ -27,13 +31,15 @@ interface RadarState {
   /** map = MapLibre geographic map (globe at low zoom); globe = the original Three.js globe. */
   view: RadarView;
   layers: { corridors: boolean; network: boolean; stations: boolean; trains: boolean };
-  trainType: string;
+  /** Selected train categories; empty = all trains. */
+  categories: CategoryFilter[];
   focus: FocusTarget | null;
   selectTrain: (number: string | null) => void;
   selectStation: (code: string | null) => void;
   setHover: (hover: HoverInfo | null) => void;
   toggleLayer: (layer: keyof RadarState['layers']) => void;
-  setTrainType: (type: string) => void;
+  toggleCategory: (category: CategoryFilter) => void;
+  clearCategories: () => void;
   setView: (view: RadarView) => void;
   focusOn: (lat: number, lng: number, distance?: number, zoom?: number) => void;
 }
@@ -44,13 +50,17 @@ export const useRadarStore = create<RadarState>((set) => ({
   hover: null,
   view: 'map',
   layers: { corridors: true, network: true, stations: true, trains: true },
-  trainType: '',
+  categories: [],
   focus: null,
   selectTrain: (selectedTrain) => set({ selectedTrain, selectedStation: null }),
   selectStation: (selectedStation) => set({ selectedStation, selectedTrain: null }),
   setHover: (hover) => set({ hover }),
   toggleLayer: (layer) => set((s) => ({ layers: { ...s.layers, [layer]: !s.layers[layer] } })),
-  setTrainType: (trainType) => set({ trainType }),
+  toggleCategory: (category) =>
+    set((s) => ({
+      categories: s.categories.includes(category) ? s.categories.filter((c) => c !== category) : [...s.categories, category],
+    })),
+  clearCategories: () => set({ categories: [] }),
   setView: (view) => set({ view, hover: null }),
   focusOn: (lat, lng, distance = 1.7, zoom = 7) => set({ focus: { lat, lng, distance, zoom, nonce: Date.now() } }),
 }));

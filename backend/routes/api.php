@@ -1,9 +1,12 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DisruptionController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Me\AlertController;
 use App\Http\Controllers\Api\V1\Me\SavedTrainController;
+use App\Http\Controllers\Api\V1\PnrController;
+use App\Http\Controllers\Api\V1\ProviderSearchController;
 use App\Http\Controllers\Api\V1\RadarController;
 use App\Http\Controllers\Api\V1\RouteController;
 use App\Http\Controllers\Api\V1\StationController;
@@ -26,7 +29,29 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::get('{number}', 'show');
         Route::get('{number}/route', 'route');
         Route::get('{number}/live', 'live')->middleware('throttle:live');
+        Route::get('{number}/nearby-trains', 'nearby')->middleware('throttle:live');
+        // Current provider data (RailRadar), cached server-side; see docs/railway-data-providers.md.
+        Route::get('{number}/schedule', 'schedule');
+        Route::get('{number}/track', 'track');
+        Route::get('{number}/punctuality', 'punctuality');
+        Route::get('{number}/coaches', 'coaches');
+        Route::get('{number}/disruptions', 'disruptions');
+        Route::get('{number}/seats', 'seats')->middleware('throttle:tools');
+        Route::get('{number}/fare', 'fare')->middleware('throttle:tools');
     });
+
+    Route::prefix('disruptions')->controller(DisruptionController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::get('summary', 'summary');
+    });
+
+    // POST: the PNR travels in the body, never in a URL that could be logged.
+    Route::prefix('pnr')->controller(PnrController::class)->middleware('throttle:pnr')->group(function () {
+        Route::post('/', 'status');
+        Route::post('prediction', 'prediction');
+    });
+
+    Route::get('lookup', ProviderSearchController::class)->middleware('throttle:search');
 
     Route::prefix('stations')->controller(StationController::class)->group(function () {
         Route::get('search', 'search')->middleware('throttle:search');
@@ -36,6 +61,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
 
     Route::prefix('routes')->controller(RouteController::class)->group(function () {
         Route::get('between', 'between')->middleware('throttle:search');
+        Route::get('between/current', 'current')->middleware('throttle:search');
         Route::get('{id}', 'show')->where('id', '[0-9A-Za-z]{4,6}');
     });
 
