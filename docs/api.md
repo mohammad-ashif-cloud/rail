@@ -96,6 +96,10 @@ Live response (`data`):
 
 ### Passenger-shared positions
 
+`GET /trains/{number}/cells`: mobile network cells learned along this train's route (from accepted passenger points),
+for the Android app's offline estimate without GPS: `{data: [{radio, mcc, mnc, area, cid, latitude, longitude,
+range_km, samples}], meta: {count}}`, cached 1 h. See `docs/crowd-positions.md` "Mobile network cells".
+
 `POST /trains/{number}/crowd-samples {date, token, latitude, longitude, accuracy, speed?, recorded_at (epoch ms), simulated?, cells? (≤ 12 × {radio: gsm|wcdma|lte|nr, mcc, mnc, area, cid}; Android app)}`
 (`throttle:crowd`, anonymous): one GPS fix a passenger chose to share. Always `202` with `{accepted, reason}`; reasons
 and checks in `docs/crowd-positions.md`. Live status `location` may then carry `basis: "passengers"`,

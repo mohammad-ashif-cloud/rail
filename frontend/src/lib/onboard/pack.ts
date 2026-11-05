@@ -1,5 +1,6 @@
 import type { LiveStatus, TrainStop } from '@/lib/api/types';
 import type { DestinationAlarm } from './alarm';
+import { placeCells, type PackCell, type PlacedCell } from './cells';
 import { buildLine, placeStops, type LngLat, type PlacedStop, type RouteLine } from './route';
 
 /**
@@ -30,6 +31,8 @@ export interface JourneyPack {
    * random and only identifies this journey's points on the server (docs/crowd-positions.md).
    */
   share?: { enabled: boolean; token: string } | null;
+  /** Mobile network cells learned along the route, for an approximate position without GPS (Android app only). */
+  cells?: PackCell[] | null;
 }
 
 export const packId = (trainNumber: string, journeyDate: string) => `${trainNumber}:${journeyDate}`;
@@ -43,6 +46,7 @@ export function buildPack(input: {
   stops: TrainStop[];
   track: LngLat[] | null;
   live: LiveStatus | null;
+  cells?: PackCell[] | null;
   now?: Date;
 }): JourneyPack | null {
   const stationPoints = input.stops
@@ -65,6 +69,7 @@ export function buildPack(input: {
     line: { coordinates, source: useTrack ? 'track' : 'stations' },
     // Only a status for this exact journey date is kept.
     status: input.live && input.live.journey_date === input.journeyDate ? { live: input.live, fetchedAt: savedAt } : null,
+    cells: input.cells ?? null,
   };
 }
 
@@ -73,14 +78,18 @@ export interface PackModel {
   stops: PlacedStop[];
   /** How far a fix may sit from the line and still count as on this route. */
   offRouteThresholdKm: number;
+  /** Saved mobile network cells placed on the line, by cellKey(); empty without any. */
+  cells: Map<string, PlacedCell>;
 }
 
-export function packModel(pack: Pick<JourneyPack, 'line' | 'stops' | 'journeyDate'>): PackModel {
+export function packModel(pack: Pick<JourneyPack, 'line' | 'stops' | 'journeyDate' | 'cells'>): PackModel {
   const line = buildLine(pack.line.coordinates);
+  // Straight lines between stations can sit kilometres away from the real track on curves.
+  const offRouteThresholdKm = pack.line.source === 'track' ? 1.5 : 12;
   return {
     line,
     stops: placeStops(line, pack.stops, pack.journeyDate),
-    // Straight lines between stations can sit kilometres away from the real track on curves.
-    offRouteThresholdKm: pack.line.source === 'track' ? 1.5 : 12,
+    offRouteThresholdKm,
+    cells: placeCells(line, pack.cells, offRouteThresholdKm),
   };
 }

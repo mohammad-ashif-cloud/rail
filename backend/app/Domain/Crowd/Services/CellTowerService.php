@@ -3,6 +3,9 @@
 namespace App\Domain\Crowd\Services;
 
 use App\Domain\Crowd\Models\CellTower;
+use App\Domain\Railway\Support\Geo;
+use App\Domain\Railway\Support\RailwayClock;
+use App\Domain\Trains\Models\Train;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -13,6 +16,69 @@ use Illuminate\Support\Facades\DB;
  */
 class CellTowerService
 {
+    /** Few points under-sample a cell's coverage: never claim it is tighter than this. */
+    private const MIN_RANGE_KM = 1.0;
+
+    public function __construct(private readonly RouteLocator $locator) {}
+
+    /**
+     * Learned cells heard along this train's route, for the app to estimate a position offline when GPS has no fix.
+     * Only cells seen often enough over a compact area are offered.
+     *
+     * @return list<array{radio: string, mcc: int, mnc: int, area: int, cid: int, latitude: float, longitude: float, range_km: float, samples: int}>
+     */
+    public function alongRoute(Train $train): array
+    {
+        $crowd = config('railverse.crowd');
+        $config = $crowd['cells'];
+        $train->loadMissing('stops.station');
+        $vertices = $this->locator->vertices($train, RailwayClock::now()->startOfDay());
+        if (count($vertices) < 2) {
+            return [];
+        }
+        // Coarse box around the route first (about 0.2° ≈ 20 km of margin), then the exact distance from the line.
+        $margin = 0.2;
+        $lats = array_column($vertices, 'lat');
+        $lngs = array_column($vertices, 'lng');
+        $candidates = CellTower::query()
+            ->where('samples', '>=', $config['min_samples'])
+            ->where('min_latitude', '<=', max($lats) + $margin)->where('max_latitude', '>=', min($lats) - $margin)
+            ->where('min_longitude', '<=', max($lngs) + $margin)->where('max_longitude', '>=', min($lngs) - $margin)
+            ->orderByDesc('samples')
+            ->limit($config['max_per_route'] * 4)
+            ->get();
+
+        $cells = [];
+        foreach ($candidates as $tower) {
+            $spreadKm = Geo::distanceKm($tower->min_latitude, $tower->min_longitude, $tower->max_latitude, $tower->max_longitude);
+            if ($spreadKm > $config['max_spread_km']) {
+                continue;
+            }
+            $centre = $tower->centre();
+            $rangeKm = max(self::MIN_RANGE_KM, $spreadKm / 2);
+            $located = $this->locator->locate($vertices, $centre['latitude'], $centre['longitude']);
+            if ($located === null || $located['off_km'] > $crowd['off_route_km'] + $rangeKm) {
+                continue;
+            }
+            $cells[] = [
+                'radio' => $tower->radio,
+                'mcc' => $tower->mcc,
+                'mnc' => $tower->mnc,
+                'area' => $tower->area,
+                'cid' => $tower->cid,
+                'latitude' => round($centre['latitude'], 5),
+                'longitude' => round($centre['longitude'], 5),
+                'range_km' => round($rangeKm, 1),
+                'samples' => $tower->samples,
+            ];
+            if (count($cells) >= $config['max_per_route']) {
+                break;
+            }
+        }
+
+        return $cells;
+    }
+
     /**
      * @param  list<array{radio: string, mcc: int, mnc: int, area: int, cid: int}>  $cells
      */

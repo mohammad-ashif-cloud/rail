@@ -123,6 +123,30 @@ class CrowdPositionsTest extends TestCase
         $this->assertSame(0, CellTower::query()->count());
     }
 
+    public function test_the_app_gets_only_trusted_cells_along_the_route(): void
+    {
+        $tower = fn (int $cid, int $samples, float $lat, float $lng, float $spread) => CellTower::query()->create([
+            'radio' => 'lte', 'mcc' => 999, 'mnc' => 99, 'area' => 9001, 'cid' => $cid, 'samples' => $samples,
+            'latitude_sum' => $lat * $samples, 'longitude_sum' => $lng * $samples,
+            'min_latitude' => $lat - $spread, 'max_latitude' => $lat + $spread,
+            'min_longitude' => $lng - $spread, 'max_longitude' => $lng + $spread,
+            'last_seen_on' => '2026-10-31',
+        ]);
+        $tower(9001, 5, 20.5, 75.5, 0.002);
+        $tower(9002, 2, 20.5, 75.5, 0.01);   // too few points
+        $tower(9003, 50, 20.5, 75.5, 0.2);   // heard over ~60 km: too vague
+        $tower(9004, 50, 25.0, 80.0, 0.01);  // nowhere near this route
+
+        $this->getJson('/api/v1/trains/90001/cells')
+            ->assertOk()
+            ->assertJsonPath('meta.count', 1)
+            ->assertJsonPath('data.0.cid', 9001)
+            ->assertJsonPath('data.0.latitude', 20.5)
+            ->assertJsonPath('data.0.samples', 5)
+            // Never tighter than 1 km, however few points it was seen from.
+            ->assertJsonPath('data.0.range_km', 1);
+    }
+
     public function test_live_status_shows_the_passenger_position_labelled_as_such(): void
     {
         $this->share();

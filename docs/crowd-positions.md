@@ -52,7 +52,7 @@ the **median** of those along the route (one wrong phone cannot move it); speed 
   `position_reported_at`; journeys only passengers report appear too (no delay, no next station).
 - Website: the location badge reads "Passengers' GPS · N"; the radar panel shows "Data: Passengers' GPS (N phones)".
 
-## Mobile network cells (phase 1: learning)
+## Mobile network cells
 
 Goal: place a phone that has no GPS fix (inside a coach, cuttings, battery saver) approximately on its route from the
 cells it sees. Browsers and iOS do not expose cells, so this is Android-app only.
@@ -67,11 +67,31 @@ cells it sees. Browsers and iOS do not expose cells, so this is Android-app only
   `cell_towers` gets +1 sample, the point added to its latitude/longitude sums, its bounding box widened and
   `last_seen_on` set to the day. Running totals only: no contributor, journey, point or time of day, so a row cannot be
   traced to a passenger (a test asserts the columns). Kept indefinitely: it describes the network, not people.
-- **Not done yet:** using it. Phase 2 will estimate a position from the cells a phone sees when GPS is missing. Such a
-  position must be `type: estimated` with its range, labelled as approximate (network), never as GPS or reported, and
-  kept out of the passengers' median.
-- Verified on the emulator (2026-11-05): scan returns the emulator's LTE cell in ~0.4 s; two shared points through the
-  On-board share card were accepted and aggregated into one `cell_towers` row (test row deleted afterwards).
+- **Offered to the app** (`GET /trains/{n}/cells`, cached 1 h; `CellTowerService::alongRoute`): cells seen from at
+  least 3 accepted points (`crowd.cells.min_samples`) over an area no wider than 20 km (`max_spread_km`), whose centre
+  is within the route tolerance (+ its range) of the train's route. Each: identity, centre, `range_km` (half the area's
+  diagonal, at least 1 km), `samples`. The Android app saves them in the journey pack with "Save for offline".
+
+### Approximate position without GPS (on the phone, offline)
+
+`useOnboardTracking` + `lib/onboard/cells.ts`. When tracking is on and the phone has had **no accurate GPS fix for
+60 s** (silent, or worse than 1.5 km), it scans the cells every 30 s and matches them with the saved ones:
+
+- Position = weighted mean of the matched cells' places along the line (connected cell ×3, more samples weigh more).
+- Range = the furthest matched cell's distance from that mean plus its own range: cells that disagree widen the
+  range instead of being averaged away. Wider than 25 km: no estimate.
+- Shown as "Approximate position: Between A and B" (halts outside the range on either side) or "Near X" (a halt
+  inside it), badge **Mobile network (approx.)** (`data-type="estimated"`), "±N km · M of K towers recognised".
+- An accurate GPS fix, on the route or not, ends it at once (an accurate fix off the route means "not on this train",
+  which a cell match must not overrule).
+- **Never used for** the halt list, speed, destination alarm or the shared position: those stay GPS-only (the halt
+  list keeps the last on-route GPS position, or the timetable). Nothing about the estimate is sent anywhere.
+
+- Verified on the emulator (2026-11-05): scan returns the emulator's LTE cell in ~0.4 s; shared points through the
+  On-board share card were accepted and aggregated into `cell_towers`; after 5 samples the cell was offered by
+  `/trains/12488/cells`, saved in the pack, and with GPS unusable the On-board card showed "Approximate position:
+  Between Pt. Deen Dayal Upadhyaya Jn and Dildarnagar Jn, ±1 km, 1 of 1 towers recognised" (test rows deleted
+  afterwards). The emulator keeps repeating its last GPS fix, so "GPS silent" is covered by unit tests only.
 
 ## Known limits
 

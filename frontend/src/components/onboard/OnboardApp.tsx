@@ -8,6 +8,7 @@ import { describeError } from '@/lib/api/errors';
 import type { LiveStatus } from '@/lib/api/types';
 import { formatAge, formatDelay, formatLocalTime, RUNNING_STATUS_LABELS } from '@/lib/format';
 import { formatJourneyDate } from '@/lib/journey/dates';
+import type { NetworkEstimate } from '@/lib/onboard/cells';
 import { packModel, type JourneyPack } from '@/lib/onboard/pack';
 import { minutesAtSpeed, passingPoint, timetablePosition, type Located, type PlacedStop, type TimetablePosition } from '@/lib/onboard/route';
 import { deletePack, listPacks, savePack } from '@/lib/onboard/store';
@@ -144,8 +145,8 @@ export function OnboardApp({ addJourney }: { addJourney?: (onAdded: (pack: Journ
 function OnboardJourney({ pack, online, onUpdate }: { pack: JourneyPack; online: boolean; onUpdate: (pack: JourneyPack) => void }) {
   // Keyed on the route parts only: refreshing the saved status or setting an alarm replaces the pack object, and a
   // new model would restart GPS tracking.
-  const { line, stops, journeyDate } = pack;
-  const model = useMemo(() => packModel({ line, stops, journeyDate }), [line, stops, journeyDate]);
+  const { line, stops, journeyDate, cells } = pack;
+  const model = useMemo(() => packModel({ line, stops, journeyDate, cells }), [line, stops, journeyDate, cells]);
   const tracking = useOnboardTracking(model);
   const now = useNow(15_000);
   const scheduled = useMemo(() => timetablePosition(model.stops, now), [model, now]);
@@ -176,7 +177,15 @@ function OnboardJourney({ pack, online, onUpdate }: { pack: JourneyPack; online:
           )}
         </div>
 
-        <TrackingBody state={tracking.state} reading={tracking.reading} total={model.line.totalKm} stops={model.stops} now={now} sharing={pack.share?.enabled === true} />
+        <TrackingBody
+          state={tracking.state}
+          reading={tracking.reading}
+          network={tracking.network}
+          total={model.line.totalKm}
+          stops={model.stops}
+          now={now}
+          sharing={pack.share?.enabled === true}
+        />
 
         {(tracking.state === 'on' || tracking.state === 'starting') && !isNativeApp() && (
           <div className="form-check form-switch small mt-3 mb-0">
@@ -309,6 +318,7 @@ function HaltList({
 function TrackingBody({
   state,
   reading,
+  network,
   total,
   stops,
   now,
@@ -316,6 +326,7 @@ function TrackingBody({
 }: {
   state: TrackingState;
   reading: TrackingReading | null;
+  network: NetworkEstimate | null;
   total: number;
   stops: PlacedStop[];
   now: number;
@@ -335,6 +346,7 @@ function TrackingBody({
   }
   if (state === 'denied') return <Banner tone="warn">Location permission was refused. Allow location for this site in your browser settings to track your journey.</Banner>;
   if (state === 'unavailable') return <Banner tone="warn">This browser has no location support.</Banner>;
+  if (network) return <NetworkPosition estimate={network} lastGps={reading?.located?.onRoute ? reading.fix.timestamp : null} now={now} />;
   if (state === 'error' && !reading) return <Banner tone="warn">No GPS signal yet. Sitting near a window helps; the timetable is shown meanwhile.</Banner>;
   if (!reading) return <div className="small text-muted-rv">Waiting for a GPS fix…</div>;
 
@@ -410,6 +422,44 @@ function TrackingBody({
         </div>
       )}
       {meta}
+    </>
+  );
+}
+
+/**
+ * Approximate position from the mobile network cells the phone sees, while GPS has no usable fix. Shown as a stretch
+ * of line between halts with its range, labelled as an estimate: it is never presented as GPS.
+ */
+function NetworkPosition({ estimate, lastGps, now }: { estimate: NetworkEstimate; lastGps: number | null; now: number }) {
+  const { passed, ahead, near, rangeKm } = estimate;
+  const age = Math.max(0, Math.round((now - estimate.timestamp) / 1000));
+  return (
+    <>
+      <div className="rv-stat-label">Approximate position</div>
+      <div className="fs-5 fw-semibold">
+        {near ? `Near ${near.name}` : `Between ${passed?.name ?? 'the start'} and ${ahead?.name ?? 'the end of the route'}`}
+      </div>
+      {near && (passed || ahead) && (
+        <div className="small text-muted-rv">
+          Somewhere between {passed?.name ?? 'the start'} and {ahead?.name ?? 'the end of the route'}
+        </div>
+      )}
+      <div className="small text-faint mt-2">
+        <span
+          className="rv-badge me-2"
+          data-type="estimated"
+          title="Estimated from the mobile network towers your phone sees, matched with where passengers' phones heard them before. Not GPS; it can be several kilometres off."
+        >
+          Mobile network (approx.)
+        </span>
+        ±{Math.max(1, Math.round(rangeKm))} km · {estimate.matched} of {estimate.seen} towers recognised · {formatAge(age)}
+      </div>
+      <p className="small text-faint mt-1 mb-0">
+        {lastGps !== null
+          ? `The halt list and the alarm still use your last GPS position (${formatAge(Math.max(0, Math.round((now - lastGps) / 1000)))}).`
+          : 'No usable GPS position: the halt list follows the timetable.'}{' '}
+        Sitting near a window helps GPS.
+      </p>
     </>
   );
 }

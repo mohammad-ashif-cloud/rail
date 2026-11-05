@@ -111,6 +111,14 @@ return [
         'min_interval_seconds' => 15,
         // A train is rarely early: a position whose scheduled time is further ahead than this is another train.
         'max_ahead_minutes' => 60,
+        // Mobile network cells learned from accepted points, offered to the app for estimates without GPS.
+        'cells' => [
+            // Seen from at least this many accepted points before it is trusted at all.
+            'min_samples' => 3,
+            // Seen over a wider area than this (bounding-box diagonal): too vague to place a train.
+            'max_spread_km' => 20,
+            'max_per_route' => 5000,
+        ],
     ],
 
     // Web push delivery of alert notifications (VAPID, RFC 8292). Off while either key is empty.

@@ -33,6 +33,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::get('{number}/nearby-trains', 'nearby')->middleware('throttle:live');
         // Passengers' opt-in GPS sharing (anonymous, see docs/crowd-positions.md).
         Route::post('{number}/crowd-samples', 'crowdSample')->middleware('throttle:crowd')->withoutMiddleware('throttle:api');
+        Route::get('{number}/cells', 'cells');
         // Current provider data (RailRadar), cached server-side; see docs/railway-data-providers.md.
         Route::get('{number}/schedule', 'schedule');
         Route::get('{number}/track', 'track');

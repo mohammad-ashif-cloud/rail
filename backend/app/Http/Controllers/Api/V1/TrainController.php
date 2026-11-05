@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domain\Crowd\Services\CellTowerService;
 use App\Domain\Crowd\Services\CrowdSampleService;
 use App\Domain\Railway\Support\RailwayClock;
 use App\Domain\Routes\Services\RouteService;
@@ -94,6 +95,18 @@ class TrainController extends Controller
         ]);
 
         return response()->json(['data' => $result], 202)->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Mobile network cells learned along this train's route (from passengers' shared points; docs/crowd-positions.md),
+     * saved with an offline journey so the app can estimate an approximate position when GPS has no fix.
+     */
+    public function cells(string $number, CellTowerService $cells): JsonResponse
+    {
+        $train = $this->trains->withCurrentRoute($this->find($number));
+        $data = Cache::remember("cells:route:{$train->train_number}", 3600, fn () => $cells->alongRoute($train));
+
+        return response()->json(['data' => $data, 'meta' => ['count' => count($data)]])->header('Cache-Control', 'public, max-age=3600');
     }
 
     /**

@@ -3,11 +3,12 @@
 import { api } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
 import type { LiveStatus, ProviderPayload, TrackGeometry, TrainRouteResponse } from '@/lib/api/types';
+import type { PackCell } from './cells';
 import { buildPack, type JourneyPack } from './pack';
 
 /**
  * Downloads everything for one journey (the Android app's "Add journey"; the website saves from the train page with
- * data it already has). Track geometry and the live status are optional: the pack still works without them.
+ * data it already has). Track geometry, the live status and mobile network cells are optional: the pack works without them.
  */
 export async function downloadPack(trainNumber: string, journeyDate: string): Promise<JourneyPack> {
   const number = trainNumber.trim().toUpperCase();
@@ -18,13 +19,17 @@ export async function downloadPack(trainNumber: string, journeyDate: string): Pr
     if (e instanceof ApiError && e.isNotFound) throw new Error(`Train ${number} was not found.`);
     throw e;
   }
-  const [track, live] = await Promise.all([
+  const [track, live, cells] = await Promise.all([
     api
       .get<ProviderPayload<TrackGeometry>>(`/trains/${encodeURIComponent(number)}/track`)
       .then((r) => (r.data.meta.status === 'ok' ? (r.data.data?.coordinates ?? null) : null))
       .catch(() => null),
     api
       .get<{ data: LiveStatus }>(`/trains/${encodeURIComponent(number)}/live`, { params: { date: journeyDate } })
+      .then((r) => r.data.data)
+      .catch(() => null),
+    api
+      .get<{ data: PackCell[] }>(`/trains/${encodeURIComponent(number)}/cells`)
       .then((r) => r.data.data)
       .catch(() => null),
   ]);
@@ -37,6 +42,7 @@ export async function downloadPack(trainNumber: string, journeyDate: string): Pr
     stops: route.stops,
     track,
     live,
+    cells,
   });
   if (!pack) throw new Error('This route has no station coordinates, so it cannot be tracked offline.');
   return pack;
