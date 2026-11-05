@@ -17,6 +17,17 @@ map $http_upgrade $connection_upgrade {
     ''      close;
 }
 
+# Access logs keep only part of the visitor IP (docs/privacy-policy-draft.md): the last IPv4 byte and everything after
+# the first three IPv6 groups are zeroed. Rate limiting below still uses the full address, in memory only. Each server
+# sets access_log itself: an http-level access_log would be added to the image's default log, not replace it.
+map $remote_addr $remote_addr_anon {
+    ~^(?P<anon>\d+\.\d+\.\d+)\.\d+$             $anon.0;
+    ~*^(?P<anon>[0-9a-f]+:[0-9a-f]+:[0-9a-f]+)  $anon::;
+    ~*^(?P<anon>[0-9a-f]+(?::[0-9a-f]+)?):      $anon::;
+    default                                     unknown;
+}
+log_format anonymised '$remote_addr_anon - [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent"';
+
 # Per-visitor edge limits. `api`: Laravel API and session routes. `pages`: HTML/RSC navigation,
 # which also bounds how fast one visitor can make Next.js fill its cache from Laravel.
 limit_req_zone $binary_remote_addr zone=api:10m rate=10r/s;
@@ -29,6 +40,7 @@ server {
     listen 80;
     server_name ${DOMAIN};
     server_tokens off;
+    access_log /dev/stdout anonymised;
 
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;
@@ -44,6 +56,7 @@ server {
     listen 8080;
     server_name _;
     server_tokens off;
+    access_log /dev/stdout anonymised;
     root /var/www/backend/public;
 
     # Accept the visitor IP forwarded by the Next.js server, from private-network peers only.
@@ -78,6 +91,7 @@ server {
     http2 on;
     server_name ${DOMAIN};
     server_tokens off;
+    access_log /dev/stdout anonymised;
     client_max_body_size 8m;
 
     ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;

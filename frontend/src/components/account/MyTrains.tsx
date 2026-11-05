@@ -13,6 +13,7 @@ import { ListSkeleton } from '@/components/ui/Skeleton';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { TrainCard } from '@/components/trains/TrainCard';
 import { AuthForm } from './AuthForm';
+import { DeleteAccount } from './DeleteAccount';
 import { PushToggle } from './PushToggle';
 
 export function MyTrains() {
@@ -22,6 +23,7 @@ export function MyTrains() {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -83,6 +85,7 @@ export function MyTrains() {
   if (user === null) {
     return (
       <>
+        {notice && <Banner tone="info">{notice}</Banner>}
         {error && <Banner tone="warn">{error}</Banner>}
         <AuthForm onAuthenticated={signedIn} />
       </>
@@ -210,6 +213,19 @@ export function MyTrains() {
 
           <PushToggle />
         </section>
+
+        <div className="mt-4">
+          <DeleteAccount
+            onDeleted={() => {
+              setUser(null);
+              setSaved([]);
+              setAlerts([]);
+              setNotifications([]);
+              setError(null);
+              setNotice('Your account and everything linked to it have been deleted.');
+            }}
+          />
+        </div>
       </div>
     </div>
   );

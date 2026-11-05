@@ -128,6 +128,7 @@ and checks in `docs/crowd-positions.md`. Live status `location` may then carry `
 | `POST /auth/login` `{email,password}` | `{user, token, expires_at}` |
 | `POST /auth/logout` | Revokes the current token (204) |
 | `GET /auth/me` | Current user |
+| `POST /auth/delete-account` `{password}` | Deletes the account and everything linked to it: saved trains, alerts, notifications, push subscriptions, tokens, password-reset tokens (204). Wrong password: 422. Also limited by `throttle:auth`. Website: `POST /api/session/delete-account` (also clears the session cookie) |
 
 The web frontend never exposes the token to JavaScript: `/api/session/*` route handlers store it in an httpOnly cookie.
 
