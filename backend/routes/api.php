@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin\CellImportController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CellLocationController;
 use App\Http\Controllers\Api\V1\DisruptionController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Me\AlertController;
@@ -12,6 +14,7 @@ use App\Http\Controllers\Api\V1\RadarController;
 use App\Http\Controllers\Api\V1\RouteController;
 use App\Http\Controllers\Api\V1\StationController;
 use App\Http\Controllers\Api\V1\TrainController;
+use App\Http\Middleware\EnsureCellDataEnabled;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->middleware('throttle:api')->group(function () {
@@ -63,6 +66,20 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::get('{code}/live', 'live');
     });
 
+    // Static cell locations from imported OpenCelliD exports (docs/opencellid-api.md). Not live connections.
+    Route::prefix('cell-locations')->controller(CellLocationController::class)
+        ->middleware([EnsureCellDataEnabled::class, 'throttle:cells'])->withoutMiddleware('throttle:api')
+        ->group(function () {
+            Route::get('/', 'index');
+            Route::get('nearby', 'nearby');
+            Route::get('statistics', 'statistics');
+            Route::get('operators', 'operators');
+            Route::get('technologies', 'technologies');
+            Route::get('coverage', 'coverage');
+            Route::get('regions', 'regions');
+            Route::get('{id}', 'show')->whereNumber('id');
+        });
+
     Route::prefix('routes')->controller(RouteController::class)->group(function () {
         Route::get('between', 'between')->middleware('throttle:search');
         Route::get('between/current', 'current')->middleware('throttle:search');
@@ -95,5 +112,14 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::post('push-subscriptions', [PushSubscriptionController::class, 'store']);
         Route::post('push-subscriptions/remove', [PushSubscriptionController::class, 'remove']);
         Route::post('push-subscriptions/test', [PushSubscriptionController::class, 'test']);
+    });
+
+    // Administrators only (users.is_admin, granted with `railverse:admin`).
+    Route::prefix('admin')->middleware(['auth:sanctum', 'can:admin', 'throttle:user'])->group(function () {
+        Route::get('cell-imports', [CellImportController::class, 'index']);
+        Route::get('cell-imports/api-usage', [CellImportController::class, 'apiUsage']);
+        Route::get('cell-imports/api-usage/reconciliations', [CellImportController::class, 'reconciliations']);
+        Route::post('cell-imports/api-usage/reconciliations', [CellImportController::class, 'storeReconciliation']);
+        Route::get('cell-imports/{id}/errors', [CellImportController::class, 'errors'])->whereNumber('id');
     });
 });

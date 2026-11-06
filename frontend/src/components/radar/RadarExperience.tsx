@@ -11,6 +11,11 @@ import { RadarPanel } from './RadarPanel';
 import { LocationSymbol, TrainGlyph } from '@/components/ui/TrainGlyph';
 import { CATEGORY_STYLES, LOCATION_LEGEND, TRAIN_CATEGORIES, filterTrains } from '@/lib/trains/categories';
 import { useRadarData, useTrainRoute } from './useRadarData';
+import Link from 'next/link';
+import { CellFilterControls } from '@/components/cells/CellFilterControls';
+import { CellAttribution } from '@/components/cells/CellNotes';
+import { useCellOperators } from '@/components/cells/useCellOperators';
+import { RADIO_STYLES } from '@/lib/cells/cells';
 
 // WebGL engines only run in the browser; keep them out of the server bundle and the initial JS.
 const MapView = dynamic(() => import('./map/MapView'), {
@@ -34,6 +39,7 @@ const LAYER_OPTIONS: Record<RadarView, readonly (readonly [keyof ReturnType<type
     ['network', 'Timetable connections'],
     ['stations', 'Stations & junctions'],
     ['trains', 'Train markers'],
+    ['cells', 'Cell towers / cellular network'],
   ],
   globe: [
     ['network', 'Rail connections'],
@@ -70,6 +76,9 @@ export function RadarExperience() {
   const layers = useRadarStore((s) => s.layers);
   const view = useRadarStore((s) => s.view);
   const setView = useRadarStore((s) => s.setView);
+  const cellFilters = useRadarStore((s) => s.cellFilters);
+  const setCellFilters = useRadarStore((s) => s.setCellFilters);
+  const cellOperators = useCellOperators(layers.cells && view === 'map');
   const { outlines, network, overview, trains, refreshedAt } = useRadarData();
   const route = useTrainRoute(selectedTrain);
   // null on the server / first hydration pass, then the real capability.
@@ -195,6 +204,14 @@ export function RadarExperience() {
                   <input type="checkbox" className="form-check-input m-0" checked={layers[key]} onChange={() => toggleLayer(key)} />
                 </label>
               ))}
+              {view === 'map' && layers.cells && (
+                <div className="mt-2 pt-2 border-top border-secondary-subtle">
+                  <CellFilterControls filters={cellFilters} onChange={setCellFilters} operators={cellOperators} showQuality={false} />
+                  <Link href="/cell-towers" className="small d-inline-block mt-1">
+                    Cell towers explorer
+                  </Link>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -237,6 +254,24 @@ export function RadarExperience() {
               <span className="rv-legend-dot ms-3" style={{ background: '#7cc8f0' }} />
               Station
             </div>
+            {layers.cells && (
+              <>
+                <div className="rv-legend-heading">Cell locations (estimated, not live)</div>
+                <div className="rv-legend-grid">
+                  {(['GSM', 'UMTS', 'LTE', 'NR'] as const).map((r) => (
+                    <div key={r} className="text-muted-rv rv-legend-item">
+                      <span className="rv-legend-dot" style={{ background: RADIO_STYLES[r].color }} />
+                      {RADIO_STYLES[r].label}
+                    </div>
+                  ))}
+                </div>
+                <div className="text-faint small">
+                  Fainter dot = lower quality label. Hollow ring = location rounded to about 1 km by the source, not a tower site. Dashed circle =
+                  approximate estimated range, not coverage.
+                </div>
+                <CellAttribution className="mt-1" />
+              </>
+            )}
           </>
         ) : (
           <div className="text-faint mt-1">
