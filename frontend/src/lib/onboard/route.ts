@@ -199,7 +199,8 @@ export function passingPoint(stops: PlacedStop[], alongKm: number, withinKm = 1)
   return best;
 }
 
-function segmentAt(line: RouteLine, km: number): number {
+/** Index of the line segment containing `km` along the line (clamped to the ends). */
+export function segmentAt(line: RouteLine, km: number): number {
   const n = line.points.length - 1;
   for (let i = 0; i < n; i++) if (line.cumKm[i + 1] >= km) return i;
   return Math.max(0, n - 1);
@@ -249,4 +250,31 @@ export function timetablePosition(stops: PlacedStop[], now: number): TimetablePo
     if (next && depart !== null && nextArrive !== null && now >= depart && now < nextArrive) return { state: 'between', previous: s, next };
   }
   return { state: 'finished', last: last ?? null };
+}
+
+/**
+ * How late the train is by the passenger's own GPS: the fix time against the time the timetable has the train at the
+ * same point of the route (interpolated between timed stops; the halt window while at a stop). Minutes, positive = late.
+ * Null before the first or after the last timed stop. An estimate: an outdated timetable makes it wrong.
+ */
+export function gpsDelayMinutes(stops: PlacedStop[], alongKm: number, timestamp: number): number | null {
+  const timed = stops.filter((s) => s.alongKm !== null && (s.arrival !== null || s.departure !== null));
+  const at = timed.find((s) => Math.abs(s.alongKm! - alongKm) <= AT_HALT_KM);
+  if (at) {
+    // Waiting at a stop before its departure time is not early running.
+    const leaves = (at.departure ?? at.arrival)!;
+    return Math.max(0, Math.round((timestamp - leaves) / 60_000));
+  }
+  let before: PlacedStop | null = null;
+  let after: PlacedStop | null = null;
+  for (const s of timed) {
+    if (s.alongKm! < alongKm) before = s;
+    else if (!after) after = s;
+  }
+  if (!before || !after) return null;
+  const from = (before.departure ?? before.arrival)!;
+  const to = (after.arrival ?? after.departure)!;
+  const span = after.alongKm! - before.alongKm!;
+  const due = span > 0 ? from + ((alongKm - before.alongKm!) / span) * (to - from) : from;
+  return Math.round((timestamp - due) / 60_000);
 }

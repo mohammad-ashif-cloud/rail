@@ -8,9 +8,10 @@ import { describeError } from '@/lib/api/errors';
 import type { LiveStatus } from '@/lib/api/types';
 import { formatAge, formatDelay, formatLocalTime, RUNNING_STATUS_LABELS } from '@/lib/format';
 import { formatJourneyDate } from '@/lib/journey/dates';
+import { expectedArrival, reportedDelay, type Delay } from '@/lib/journey/eta';
 import type { NetworkEstimate } from '@/lib/onboard/cells';
 import { packModel, type JourneyPack } from '@/lib/onboard/pack';
-import { minutesAtSpeed, passingPoint, timetablePosition, type Located, type PlacedStop, type TimetablePosition } from '@/lib/onboard/route';
+import { gpsDelayMinutes, minutesAtSpeed, passingPoint, timetablePosition, type Located, type PlacedStop, type TimetablePosition } from '@/lib/onboard/route';
 import { deletePack, listPacks, savePack } from '@/lib/onboard/store';
 import { Banner } from '@/components/ui/Banner';
 import { DemoBadge, LocationBadge } from '@/components/ui/Badges';
@@ -18,6 +19,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { isNativeApp } from '@/lib/native/platform';
 import { DestinationAlarmCard } from './DestinationAlarmCard';
 import { ShareCard } from './ShareCard';
+import { Speedometer } from './Speedometer';
 import { useOnboardTracking, type TrackingReading, type TrackingState } from './useOnboardTracking';
 
 const subscribeOnline = (notify: () => void) => {
@@ -45,6 +47,17 @@ function useNow(intervalMs: number) {
 }
 
 const time = (ms: number | null) => (ms === null ? '—' : formatLocalTime(new Date(ms).toISOString()));
+
+/** Scheduled arrival at a halt shifted by the current delay estimate, else by its usual delay (null = no change). */
+function haltEta(s: PlacedStop, delay: Delay | null, usual: Map<string, number>) {
+  const at = s.arrival ?? s.departure;
+  return at === null ? null : expectedArrival(new Date(at).toISOString(), s.code, delay?.minutes ?? null, usual);
+}
+
+const delayNote = (delay: Delay, reportedAt: string | null) =>
+  delay.basis === 'gps'
+    ? `${formatDelay(delay.minutes)} by your GPS against the timetable`
+    : `if the ${formatDelay(delay.minutes)} reported${reportedAt ? ` at ${formatLocalTime(reportedAt)}` : ''} holds`;
 
 /**
  * Saved journeys and on-device tracking. Works offline once the page and a journey have been saved.
@@ -109,7 +122,8 @@ export function OnboardApp({ addJourney }: { addJourney?: (onAdded: (pack: Journ
           ) : (
             <>
               <p className="text-muted-rv mb-2">
-                Before you board (while you still have data), open your train&apos;s page, pick the journey date and press <strong>Save for offline</strong>.
+                Before you board (while you still have data), open your train&apos;s page, pick the journey date, press <strong>On this train?</strong> and
+                answer <strong>Yes</strong>.
                 The route and timetable are stored on this device, and this page then follows your journey with your phone&apos;s GPS, without mobile data.
               </p>
               <Link href="/trains" className="btn btn-sm btn-rv">
@@ -154,6 +168,26 @@ function OnboardJourney({ pack, online, onUpdate }: { pack: JourneyPack; online:
   const located = tracking.reading?.located?.onRoute ? tracking.reading.located : null;
   const fixTime = tracking.reading?.fix.timestamp ?? null;
   const gps = useMemo(() => (located && fixTime !== null ? { alongKm: located.alongKm, timestamp: fixTime } : null), [located, fixTime]);
+  // Current delay: measured from this phone's GPS when it has a position, else the last delay the railway reported.
+  const gpsDelay = gps ? gpsDelayMinutes(model.stops, gps.alongKm, gps.timestamp) : null;
+  const savedDelay = reportedDelay(pack.status?.live ?? null);
+  const delay: Delay | null = gpsDelay !== null ? { minutes: gpsDelay, basis: 'gps' } : savedDelay !== null ? { minutes: savedDelay, basis: 'reported' } : null;
+  const reportedAt = pack.status?.live.last_reported_at ?? null;
+  const usual = useMemo(() => new Map(Object.entries(pack.usual ?? {})), [pack.usual]);
+
+  // Opened from the train page's "Inside this train?" with GPS chosen: start tracking right away. The request leaves
+  // the URL only once tracking has started (React's development double mount stops the first watch and starts again).
+  const { start, state: trackingState } = tracking;
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('start') !== 'gps' || decodeURIComponent(url.hash.slice(1)) !== pack.id) return;
+    if (trackingState === 'off') {
+      start();
+      return;
+    }
+    url.searchParams.delete('start');
+    window.history.replaceState(null, '', url);
+  }, [start, trackingState, pack.id]);
 
   return (
     <div className="d-flex flex-column gap-3 min-w-0">
@@ -185,6 +219,9 @@ function OnboardJourney({ pack, online, onUpdate }: { pack: JourneyPack; online:
           stops={model.stops}
           now={now}
           sharing={pack.share?.enabled === true}
+          delay={delay}
+          reportedAt={reportedAt}
+          usual={usual}
         />
 
         {(tracking.state === 'on' || tracking.state === 'starting') && !isNativeApp() && (
@@ -212,7 +249,15 @@ function OnboardJourney({ pack, online, onUpdate }: { pack: JourneyPack; online:
 
       <SavedStatusCard pack={pack} online={online} now={now} onUpdate={onUpdate} />
 
-      <HaltList stops={model.stops} located={located} scheduled={scheduled} timetableCurrent={pack.timetableCurrent ?? null} />
+      <HaltList
+        stops={model.stops}
+        located={located}
+        scheduled={scheduled}
+        timetableCurrent={pack.timetableCurrent ?? null}
+        delay={delay}
+        reportedAt={reportedAt}
+        usual={usual}
+      />
     </div>
   );
 }
@@ -228,11 +273,17 @@ function HaltList({
   located,
   scheduled,
   timetableCurrent,
+  delay,
+  reportedAt,
+  usual,
 }: {
   stops: PlacedStop[];
   located: Located | null;
   scheduled: TimetablePosition;
   timetableCurrent: boolean | null;
+  delay: Delay | null;
+  reportedAt: string | null;
+  usual: Map<string, number>;
 }) {
   const groups = useMemo(() => {
     const out: HaltGroup[] = [];
@@ -261,6 +312,8 @@ function HaltList({
         {groups.map((g, i) => {
           const expanded = open.has(i);
           const count = g.passes.length;
+          const state = g.halt ? haltState(g.halt, located, scheduled) : haltState(g.passes[0], located, scheduled);
+          const eta = g.halt && state === 'upcoming' && i > 0 ? haltEta(g.halt, delay, usual) : null;
           const label = (
             <>
               <span className="rv-onboard-dot" aria-hidden />
@@ -277,12 +330,22 @@ function HaltList({
                   </span>
                 )}
               </span>
-              {g.halt && <span className="rv-mono small text-muted-rv">{time(g.halt.arrival ?? g.halt.departure)}</span>}
+              {g.halt && (
+                <span className="rv-mono small text-muted-rv text-end">
+                  {time(g.halt.arrival ?? g.halt.departure)}
+                  {eta && (
+                    <span className="d-block rv-eta" data-basis={eta.basis} title={eta.basis === 'current' ? 'Expected with the current delay' : 'Usual arrival over recent runs'}>
+                      {eta.basis === 'current' ? '~' : 'usu. '}
+                      {formatLocalTime(eta.iso)}
+                    </span>
+                  )}
+                </span>
+              )}
             </>
           );
           return (
             <Fragment key={g.halt?.sequence ?? `lead-${i}`}>
-              <li data-state={g.halt ? haltState(g.halt, located, scheduled) : haltState(g.passes[0], located, scheduled)}>
+              <li data-state={state}>
                 {count > 0 ? (
                   <button type="button" className="rv-onboard-halt-btn" aria-expanded={expanded} onClick={() => toggle(i)}>
                     {label}
@@ -310,6 +373,11 @@ function HaltList({
         {timetableCurrent === false ? 'Scheduled times (IST) from an older timetable (about 2016); they may have changed.' : 'Scheduled times (IST).'}{' '}
         {hasPasses && 'Tap a halt to see the stations passed before the next one (scheduled passing times). '}
         {located ? 'Passed and next stations follow your GPS position.' : 'Without GPS, passed stations assume on-time running.'}
+        {delay && delay.minutes !== 0
+          ? ` Times with ~ are expected arrivals, ${delayNote(delay, reportedAt)}.`
+          : usual.size > 0
+            ? ' Times with "usu." are usual arrivals: the average delay over recent runs.'
+            : ''}
       </p>
     </section>
   );
@@ -323,6 +391,9 @@ function TrackingBody({
   stops,
   now,
   sharing,
+  delay,
+  reportedAt,
+  usual,
 }: {
   state: TrackingState;
   reading: TrackingReading | null;
@@ -332,6 +403,9 @@ function TrackingBody({
   now: number;
   /** The passenger opted in to share this journey's position (the privacy note must say so). */
   sharing: boolean;
+  delay: Delay | null;
+  reportedAt: string | null;
+  usual: Map<string, number>;
 }) {
   if (state === 'off') {
     return (
@@ -383,42 +457,55 @@ function TrackingBody({
   const minutes = minutesAtSpeed(located.kmToNext, speedKmh);
   const passing = located.atHalt ? null : passingPoint(stops, located.alongKm);
   const percent = total > 0 ? Math.min(100, (located.alongKm / total) * 100) : null;
+  const nextEta = located.nextHalt ? haltEta(located.nextHalt, delay, usual) : null;
+  const etaText = nextEta && (
+    <span className="rv-eta" data-basis={nextEta.basis} title={nextEta.basis === 'current' ? delayNote(delay!, reportedAt) : 'Average delay over recent runs'}>
+      {' '}
+      · {nextEta.basis === 'current' ? 'expected' : 'usually'} {formatLocalTime(nextEta.iso)}
+    </span>
+  );
   return (
     <>
-      <div className="row g-3">
-        <div className="col-12 col-md-6">
+      <div className="row g-3 align-items-center">
+        <div className="col-12 col-sm-5">
+          <Speedometer kmh={speedKmh} />
+        </div>
+        <div className="col-12 col-sm-7">
           <div className="rv-stat-label">{located.atHalt ? 'At' : 'Next halt'}</div>
           <div className="fs-5 fw-semibold text-truncate">{(located.atHalt ?? located.nextHalt)?.name ?? 'End of route'}</div>
           {!located.atHalt && located.nextHalt && (
             <div className="small text-muted-rv">
               {located.kmToNext !== null && `${located.kmToNext.toFixed(1)} km away · `}scheduled {time(located.nextHalt.arrival ?? located.nextHalt.departure)}
+              {etaText}
             </div>
           )}
+          {delay?.basis === 'gps' && <div className="small text-faint">Running {formatDelay(delay.minutes)} by your GPS against the timetable (estimate)</div>}
           {passing && (
             <div className="small text-faint">
               Passing {passing.name} <span className="rv-mono">{passing.code}</span> (no stop)
             </div>
           )}
-        </div>
-        <div className="col-6 col-md-3">
-          <div className="rv-stat-label">Speed</div>
-          <div className="fw-semibold">{speedKmh !== null ? `${Math.round(speedKmh)} km/h` : '—'}</div>
-          <div className="small text-faint">measured by your phone</div>
-        </div>
-        <div className="col-6 col-md-3">
-          <div className="rv-stat-label">At this speed</div>
-          <div className="fw-semibold">{minutes !== null ? `about ${minutes} min` : '—'}</div>
-          <div className="small text-faint">rough estimate</div>
+          <div className="small text-muted-rv mt-2">
+            At this speed: <span className="fw-semibold text-body">{minutes !== null ? `about ${minutes} min` : '—'}</span>{' '}
+            <span className="text-faint">to the next halt (rough estimate)</span>
+          </div>
         </div>
       </div>
       {located.atHalt && located.nextHalt && (
         <div className="small text-muted-rv mt-2">
           Next: {located.nextHalt.name}, {located.kmToNext?.toFixed(1)} km · scheduled {time(located.nextHalt.arrival ?? located.nextHalt.departure)}
+          {etaText}
         </div>
       )}
       {percent !== null && (
         <div className="rv-progress mt-3" role="progressbar" aria-label="Distance along the route" aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100}>
           <span style={{ width: `${percent}%` }} />
+        </div>
+      )}
+      {total > 0 && (
+        <div className="small text-muted-rv mt-1">
+          About {Math.round(located.alongKm)} km covered · {Math.round(Math.max(0, total - located.alongKm))} km to the destination{' '}
+          <span className="text-faint">(along the saved route line)</span>
         </div>
       )}
       {meta}

@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Punctuality } from '@/lib/api/types';
+import { useProvider } from '@/lib/api/useProvider';
 import { TEST_STOPS } from '@/test/journeyFixtures';
 
 const get = vi.hoisted(() => vi.fn());
@@ -55,10 +57,14 @@ beforeEach(() => {
   });
 });
 
+function PunctualityFromApi() {
+  return <PunctualityCard state={useProvider<Punctuality>('/trains/90001/punctuality')} />;
+}
+
 function setup() {
   return render(
     <>
-      <PunctualityCard trainNumber="90001" />
+      <PunctualityFromApi />
       <CoachCard trainNumber="90001" stops={TEST_STOPS} />
       <TravelTools trainNumber="90001" stops={TEST_STOPS} schedule={null} today="2026-11-02" />
     </>,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TrainStop } from '@/lib/api/types';
 import { buildPack, packModel } from './pack';
-import { buildLine, locate, measuredSpeedKmh, minutesAtSpeed, passingPoint, placeStops, project, scheduledInstant, timetablePosition, type Fix } from './route';
+import { buildLine, gpsDelayMinutes, locate, measuredSpeedKmh, minutesAtSpeed, passingPoint, placeStops, project, scheduledInstant, timetablePosition, type Fix } from './route';
 
 // Fake route due east along the equator-ish latitude 20°N: 0.1° of longitude ≈ 10.45 km there.
 const stop = (sequence: number, code: string, lng: number | null, arrival: string | null, departure: string | null, isHalt = true, day = 1): TrainStop => ({
@@ -129,5 +129,28 @@ describe('passingPoint', () => {
     expect(passingPoint(stops, 10.2)?.code).toBe('TBP');
     expect(passingPoint(stops, 8)).toBeNull();
     expect(passingPoint(stops, 20.9)).toBeNull();
+  });
+});
+
+describe('gpsDelayMinutes', () => {
+  const stops = placeStops(buildLine([[78, 20], [78.5, 20]]), STOPS, DATE);
+  const at = (time: string) => scheduledInstant(DATE, 1, time)!;
+  const km = (lng: number) => (lng - 78) * 104.5;
+
+  it('compares the position with the timetable between timed stops', () => {
+    // Halfway TCC (dep 10:17) -> TDD (arr 10:45) is due 10:31; TNC has no coordinates and is skipped.
+    expect(gpsDelayMinutes(stops, km(78.35), at('10:41'))).toBe(10);
+    // Halfway TAA (dep 10:00) -> TBP (passes 10:08), a minute ahead of the timetable.
+    expect(gpsDelayMinutes(stops, km(78.05), at('10:03'))).toBe(-1);
+  });
+
+  it('counts waiting at a stop as late only after its departure time', () => {
+    expect(gpsDelayMinutes(stops, km(78.2), at('10:16'))).toBe(0);
+    expect(gpsDelayMinutes(stops, km(78.2), at('10:25'))).toBe(8);
+    expect(gpsDelayMinutes(stops, 0, at('09:50'))).toBe(0); // at the origin before departure
+  });
+
+  it('has no estimate beyond the timed stops', () => {
+    expect(gpsDelayMinutes(stops, km(78.6), at('11:00'))).toBeNull();
   });
 });
