@@ -66,3 +66,10 @@ Laravel `users`, `personal_access_tokens` (Sanctum), `notifications` (database c
 - `php artisan railverse:dataset:download` + `railverse:dataset:import` load the CC0 dataset idempotently (upserts).
   Placeholder codes (`XX-…`) are skipped; codes referenced only by schedules are created without coordinates.
   Imported counts on 2026-10-31: 8,966 stations (8,697 with coordinates), 5,140 trains, 406,320 timetable points.
+
+## Cell locations (OpenCelliD)
+
+`cell_locations` (estimated cell positions, unique on source + radio + MCC + MNC + area + cell), `cell_dataset_imports`
+(one row per import run: snapshot date, SHA-256, counters, status) and `cell_import_errors` (rejected rows). Separate
+from `cell_towers`, which is learned from passengers' phones. `users.is_admin` gates the import status API. Details:
+[opencellid-integration.md](opencellid-integration.md), [opencellid-data-import.md](opencellid-data-import.md).

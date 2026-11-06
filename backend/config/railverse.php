@@ -144,6 +144,8 @@ return [
         'public' => (int) env('RAILVERSE_RATE_PUBLIC', 240),
         'search' => (int) env('RAILVERSE_RATE_SEARCH', 90),
         'live' => (int) env('RAILVERSE_RATE_LIVE', 30),
+        // Cell-location API (viewport refetches while panning the map).
+        'cells' => (int) env('RAILVERSE_RATE_CELLS', 120),
         'tools' => (int) env('RAILVERSE_RATE_TOOLS', 20),
         'pnr' => (int) env('RAILVERSE_RATE_PNR', 6),
         'user' => (int) env('RAILVERSE_RATE_USER', 120),

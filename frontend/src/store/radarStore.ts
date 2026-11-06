@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { CategoryFilter } from '@/lib/trains/categories';
+import { NO_CELL_FILTERS, type CellFilters } from '@/lib/cells/cells';
 import type { TrainTooltipData } from '@/components/radar/TrainTooltip';
 
 export interface FocusTarget {
@@ -30,7 +31,9 @@ interface RadarState {
   hover: HoverInfo | null;
   /** map = MapLibre geographic map (globe at low zoom); globe = the original Three.js globe. */
   view: RadarView;
-  layers: { corridors: boolean; network: boolean; stations: boolean; trains: boolean };
+  /** `cells`: estimated cell locations (map view only), off until the user turns it on. */
+  layers: { corridors: boolean; network: boolean; stations: boolean; trains: boolean; cells: boolean };
+  cellFilters: CellFilters;
   /** Selected train categories; empty = all trains. */
   categories: CategoryFilter[];
   focus: FocusTarget | null;
@@ -41,6 +44,7 @@ interface RadarState {
   toggleCategory: (category: CategoryFilter) => void;
   clearCategories: () => void;
   setView: (view: RadarView) => void;
+  setCellFilters: (filters: CellFilters) => void;
   focusOn: (lat: number, lng: number, distance?: number, zoom?: number) => void;
 }
 
@@ -49,7 +53,8 @@ export const useRadarStore = create<RadarState>((set) => ({
   selectedStation: null,
   hover: null,
   view: 'map',
-  layers: { corridors: true, network: true, stations: true, trains: true },
+  layers: { corridors: true, network: true, stations: true, trains: true, cells: false },
+  cellFilters: NO_CELL_FILTERS,
   categories: [],
   focus: null,
   selectTrain: (selectedTrain) => set({ selectedTrain, selectedStation: null }),
@@ -62,5 +67,6 @@ export const useRadarStore = create<RadarState>((set) => ({
     })),
   clearCategories: () => set({ categories: [] }),
   setView: (view) => set({ view, hover: null }),
+  setCellFilters: (cellFilters) => set({ cellFilters }),
   focusOn: (lat, lng, distance = 1.7, zoom = 7) => set({ focus: { lat, lng, distance, zoom, nonce: Date.now() } }),
 }));

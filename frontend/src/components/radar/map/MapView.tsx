@@ -12,6 +12,10 @@ import { loadTrainIcon, parseTrainIconId } from '@/lib/trains/trainIcon';
 import { useRadarStore } from '@/store/radarStore';
 import type { OutlineData } from '../globe/Outlines';
 import { TrainTooltip } from '../TrainTooltip';
+import { CellDetails, CellStack } from '@/components/cells/CellDetails';
+import { CellAttribution, CellLayerStatusLine } from '@/components/cells/CellNotes';
+import { CELL_HIT_LAYERS } from '@/components/cells/cellLayers';
+import { useCellLayer } from '@/components/cells/useCellLayer';
 import { BASE_SOURCE, CORRIDOR_LAYERS, MAP_COLORS, railverseStyle } from './railverseStyle';
 import {
   CLUSTER_MAX_ZOOM,
@@ -324,9 +328,14 @@ export default function MapView({ india, network, trains, route, onFatal, onBase
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [ready, setReady] = useState(false);
+  // The loaded map as state (not just the ref) so the cell layer hook re-runs when it appears.
+  const [loadedMap, setLoadedMap] = useState<MapLibreMap | null>(null);
   const [tooltip, setTooltip] = useState<Tooltip | null>(null);
 
   const layers = useRadarStore((s) => s.layers);
+  const cellFilters = useRadarStore((s) => s.cellFilters);
+  // Estimated cell locations, drawn under the railway overlays; trains and stations keep click priority.
+  const cellLayer = useCellLayer(loadedMap, { enabled: layers.cells, filters: cellFilters, blockingLayers: INTERACTIVE, beforeId: 'rv-route-glow' });
   const focus = useRadarStore((s) => s.focus);
   const selectedTrain = useRadarStore((s) => s.selectedTrain);
   const selectedStation = useRadarStore((s) => s.selectedStation);
@@ -413,6 +422,7 @@ export default function MapView({ india, network, trains, route, onFatal, onBase
           if (!map) return;
           addOverlays(map);
           setReady(true);
+          setLoadedMap(map);
         });
 
         const store = useRadarStore.getState;
@@ -421,7 +431,10 @@ export default function MapView({ india, network, trains, route, onFatal, onBase
         map.on('mousemove', (e: MapLayerMouseEvent) => {
           if (!map?.getLayer('rv-trains')) return;
           const hit = hitAt(e.point);
-          map.getCanvas().style.cursor = hit ? 'pointer' : '';
+          const cellHit = !hit && map.getLayer('rv-cells') && map.getLayoutProperty('rv-cells', 'visibility') !== 'none'
+            ? map.queryRenderedFeatures(e.point, { layers: [...CELL_HIT_LAYERS] }).length > 0
+            : false;
+          map.getCanvas().style.cursor = hit || cellHit ? 'pointer' : '';
           if (!hit) return setTooltip(null);
           const p = hit.properties as Record<string, string | number | boolean>;
           const at = { x: e.point.x, y: e.point.y };
@@ -472,6 +485,7 @@ export default function MapView({ india, network, trains, route, onFatal, onBase
       map?.remove();
       mapRef.current = null;
       setReady(false);
+      setLoadedMap(null);
     };
   }, []);
 
@@ -559,6 +573,23 @@ export default function MapView({ india, network, trains, route, onFatal, onBase
       {tooltip && (
         <div className="rv-radar-tooltip position-absolute" style={{ left: tooltip.x, top: tooltip.y, zIndex: 3 }}>
           {tooltip.kind === 'train' ? <TrainTooltip {...tooltip} /> : tooltip.label}
+        </div>
+      )}
+      {layers.cells && cellLayer.status !== 'ready' && (
+        <div className="rv-radar-cell-status rv-glass">
+          <CellLayerStatusLine {...cellLayer} onRetry={cellLayer.reload} />
+        </div>
+      )}
+      {cellLayer.stack && (
+        <div className="rv-radar-cell-card rv-glass">
+          <CellStack cells={cellLayer.stack} onPick={cellLayer.select} onClose={cellLayer.clearStack} />
+          <CellAttribution className="mt-2" />
+        </div>
+      )}
+      {cellLayer.selected && (
+        <div className="rv-radar-cell-card rv-glass">
+          <CellDetails cell={cellLayer.selected} onClose={() => cellLayer.select(null)} />
+          <CellAttribution className="mt-2" />
         </div>
       )}
     </div>

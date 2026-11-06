@@ -1738,3 +1738,42 @@ a.rv-card-link:hover {
 .rv-speedo-hub { fill: var(--rv-estimated); }
 .rv-speedo figcaption { margin-top: -6px; }
 .rv-speedo-number { font-size: 2rem; font-weight: 700; color: var(--rv-text); }
+
+/* Cell locations (Live Radar layer and /cell-towers) */
+.rv-cell-filters .rv-chip { cursor: pointer; background: transparent; }
+.rv-cell-filters .rv-chip[aria-pressed='true'] { border-color: var(--rv-accent); color: var(--rv-accent); }
+.rv-cell-filters fieldset { border: 0; padding: 0; margin: 0; }
+.rv-cell-details { font-size: 0.85rem; }
+.rv-cell-dl { display: grid; gap: 4px; margin: 0; }
+.rv-cell-dl > div { display: flex; justify-content: space-between; gap: 12px; }
+.rv-cell-dl dt { font-weight: 400; color: var(--rv-text-muted); }
+.rv-cell-dl dd { margin: 0; text-align: right; color: var(--rv-text); overflow-wrap: anywhere; }
+.rv-chip[data-quality='high'] { color: var(--rv-reported); }
+.rv-chip[data-quality='medium'] { color: var(--rv-estimated); }
+.rv-chip[data-quality='low'],
+.rv-chip[data-quality='unknown'] { color: var(--rv-text-faint); }
+.rv-cell-status { color: var(--rv-text-muted); }
+.rv-cell-status[data-status='error'] { color: var(--rv-danger); }
+.rv-radar-cell-card {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 4;
+  width: min(340px, calc(100% - 32px));
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 12px 14px;
+}
+.rv-radar-cell-status { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 3; padding: 6px 12px; max-width: calc(100% - 32px); }
+.rv-cell-map { position: relative; height: 560px; border-radius: var(--rv-radius); overflow: hidden; border: 1px solid var(--rv-border); }
+.rv-cell-map-card { position: absolute; right: 12px; top: 12px; z-index: 3; width: min(320px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; padding: 12px 14px; }
+.rv-cell-result { width: 100%; text-align: left; background: transparent; border: 1px solid var(--rv-border); border-radius: var(--rv-radius-sm); color: var(--rv-text); padding: 6px 10px; }
+.rv-cell-result:hover, .rv-cell-result[aria-current='true'] { border-color: var(--rv-accent); }
+@media (max-width: 767.98px) {
+  .rv-cell-map { height: 420px; }
+  /* Above the bottom sheet on phones. */
+  .rv-radar-cell-card { right: 8px; left: 8px; width: auto; bottom: auto; top: 56px; max-height: 45vh; }
+}
+.rv-cell-warning { color: var(--rv-estimated); background: rgba(251, 191, 36, 0.08); border: 1px solid rgba(251, 191, 36, 0.25); border-radius: var(--rv-radius-sm); padding: 6px 8px; }
+.rv-chip[data-source='area_api'],
+.rv-chip[data-source='cell_api'] { color: var(--rv-estimated); }

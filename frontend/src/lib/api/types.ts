@@ -677,3 +677,110 @@ export interface NearbyTrainsResponse {
     generated_at: string;
   };
 }
+
+/* Static cell locations (docs/opencellid-api.md). Estimated cell positions, never live connections. */
+export type RadioType = 'GSM' | 'UMTS' | 'LTE' | 'NR' | 'NBIOT' | 'CDMA';
+export type CellQuality = 'high' | 'medium' | 'low' | 'unknown';
+/** export = bulk CSV export; area_api / cell_api = API answers with rounded coordinates. */
+export type CellAcquisition = 'export' | 'area_api' | 'cell_api';
+export type CoordinatePrecision = 'export_as_delivered' | 'coarse_api_estimate' | 'api_rounded';
+
+export interface CellAttribution {
+  text: string;
+  source_url: string;
+  licence: string;
+  licence_url: string;
+  modifications: string;
+}
+
+export interface CellLocation {
+  id: number;
+  radio_type: RadioType;
+  mcc: number;
+  mnc: number;
+  /** Only when a verified MCC/MNC mapping is configured. */
+  operator: { name: string; reference: string } | null;
+  area_code: number;
+  area_code_type: 'LAC' | 'TAC' | 'NID';
+  cell_id: number;
+  unit: number | null;
+  unit_type: 'PSC' | 'PCI' | null;
+  latitude: number;
+  longitude: number;
+  location_basis: 'estimated';
+  acquisition_method: CellAcquisition;
+  coordinate_precision: CoordinatePrecision;
+  coordinate_decimals: number | null;
+  /** Half the rounding step in metres (how far the true estimate can be from the shown point); not a radio range. */
+  coordinate_uncertainty_m: number | null;
+  precision_note: string | null;
+  estimated_range_m: number | null;
+  sample_count: number | null;
+  quality: CellQuality;
+  source: string;
+  region_code: string;
+  source_created_at: string | null;
+  source_updated_at: string | null;
+  /** When RailVerse received an API record. */
+  source_retrieved_at: string | null;
+  distance_km?: number;
+}
+
+export interface CellMeta {
+  source: string;
+  region?: string;
+  count?: number;
+  truncated?: boolean;
+  radius_km?: number;
+  generated_at: string;
+  notice: string;
+  attribution: CellAttribution;
+}
+
+export interface CellLocationsResponse {
+  data: CellLocation[];
+  meta: CellMeta;
+}
+
+export interface CellOperator {
+  mcc: number;
+  mnc: number;
+  operator: { name: string; reference: string } | null;
+  count: number;
+}
+
+export interface CellRegion {
+  code: string;
+  name: string;
+  places: string[];
+  boundary_note: string;
+}
+
+export interface CellImportSummary {
+  id: number;
+  mode: 'full' | 'diff' | 'api';
+  status: string;
+  snapshot_date: string | null;
+  completed_at: string | null;
+  inserted_rows: number;
+  updated_rows: number;
+  rejected_rows: number;
+  valid_row_percent: number | null;
+}
+
+export interface CellStatistics {
+  region: { code: string; name: string; places: string[]; boundary_note: string };
+  total_cells: number;
+  by_radio: { radio_type: RadioType; count: number }[];
+  by_quality: Partial<Record<CellQuality, number>>;
+  by_acquisition: Partial<Record<CellAcquisition, number>>;
+  newest_retrieval: string | null;
+  freshness: {
+    oldest_source_update: string | null;
+    newest_source_update: string | null;
+    updated_within: Record<string, number>;
+    note: string;
+  };
+  last_import: CellImportSummary | null;
+  last_full_import: CellImportSummary | null;
+}

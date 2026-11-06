@@ -34,6 +34,8 @@
         <env name="RAILVERSE_DEMO_PROVIDER" value="false" force="true"/>
         <env name="RAILRADAR_ENABLED" value="false" force="true"/>
         <env name="RAILRADAR_API_KEY" value="" force="true"/>
+        <env name="OPENCELLID_ENABLED" value="false" force="true"/>
+        <env name="OPENCELLID_API_KEY" value="" force="true"/>
         <env name="FRONTEND_ORIGINS" value="http://localhost:3000" force="true"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
@@ -48,5 +50,7 @@
         <server name="RAILVERSE_DEMO_PROVIDER" value="false" force="true"/>
         <server name="RAILRADAR_ENABLED" value="false" force="true"/>
         <server name="RAILRADAR_API_KEY" value="" force="true"/>
+        <server name="OPENCELLID_ENABLED" value="false" force="true"/>
+        <server name="OPENCELLID_API_KEY" value="" force="true"/>
     </php>
 </phpunit>

@@ -22,6 +22,7 @@ be overridden with the env vars in `config/railverse.php` (`RAILVERSE_RATE_*`).
 | `api` (public read) | every `/api/v1` route except health | 240 | visitor |
 | `search` | `trains/search`, `stations/search`, `routes/between` (also counts towards `api`) | 90 | visitor |
 | `live` | `trains/{number}/live` (provider calls) | 30 | visitor |
+| `cells` | `cell-locations*` (instead of `api`; map panning refetches) | 120 | visitor |
 | `auth` | `auth/register`, `auth/login` | 10 per visitor, plus 5 per account and visitor | visitor / email + visitor |
 | `user` | `auth/me`, `auth/logout`, all `/me/*` (applied after authentication) | 120 | user id |
 | cache fill | Next.js server fetches without a visitor (`use cache`), for `api`/`search`/`live` | 3000, shared | one shared key |
@@ -151,3 +152,9 @@ timetable projections or demo data. Cooldown: 3 hours per alert, 24 hours for ca
 in-app; with push configured it is also sent to the user's subscribed browsers (`TrainAlertNotification::toWebPush`:
 title, the provider-based message, a `/trains/{n}` link and the observation time). Subscriptions the push service
 reports as gone (404/410) are deleted.
+
+## Cell locations
+
+Static, estimated mobile cell locations imported from OpenCelliD exports (CC BY-SA 4.0, attribution in every
+response): `GET /cell-locations`, `/nearby`, `/{id}`, `/statistics`, `/operators`, `/technologies`, `/coverage`, plus
+admin-only `GET /admin/cell-imports`. Full reference: [opencellid-api.md](opencellid-api.md).

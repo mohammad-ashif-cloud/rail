@@ -8,9 +8,11 @@ use App\Domain\Providers\Adapters\DemoProvider;
 use App\Domain\Providers\Adapters\RailRadarProvider;
 use App\Domain\Providers\Services\ProviderManager;
 use App\Http\VisitorKey;
+use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -40,6 +42,9 @@ class AppServiceProvider extends ServiceProvider
         Route::pattern('code', '[A-Za-z0-9]{1,8}');
 
         $this->configureRateLimits();
+
+        // Read-only access to dataset import status; granted per user with `railverse:admin`.
+        Gate::define('admin', fn (User $user) => $user->is_admin === true);
     }
 
     /**
@@ -59,6 +64,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api', $perVisitor('public'));
         RateLimiter::for('search', $perVisitor('search'));
         RateLimiter::for('live', $perVisitor('live'));
+        // Cell locations: panning the map refetches the viewport, so a separate, higher bucket.
+        RateLimiter::for('cells', $perVisitor('cells'));
         // Passenger tools spend provider quota on every new query: stricter, and never shared by cache fills.
         RateLimiter::for('tools', fn (Request $request) => Limit::perMinute($max('tools'))->by('tools:'.VisitorKey::for($request)));
         RateLimiter::for('pnr', fn (Request $request) => Limit::perMinute($max('pnr'))->by('pnr:'.VisitorKey::for($request)));

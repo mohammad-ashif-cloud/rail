@@ -6,7 +6,7 @@ import { siteUrl } from '@/lib/config';
  * a generated per-entity sitemap can be added once the dataset is refreshed from a licensed source.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  return ['', '/trains', '/stations', '/routes', '/disruptions', '/about'].map((path) => ({
+  return ['', '/trains', '/stations', '/routes', '/disruptions', '/cell-towers', '/about'].map((path) => ({
     url: `${siteUrl}${path}`,
     changeFrequency: path === '' ? 'daily' : 'weekly',
     priority: path === '' ? 1 : 0.7,

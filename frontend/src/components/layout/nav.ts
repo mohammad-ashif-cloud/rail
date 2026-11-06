@@ -1,4 +1,4 @@
-import { Info, Navigation, Radar, Route, Ticket, TrainFront, TriangleAlert, Warehouse, type LucideIcon } from 'lucide-react';
+import { Info, Navigation, Radar, RadioTower, Route, Ticket, TrainFront, TriangleAlert, Warehouse, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   href: string;
@@ -14,6 +14,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/disruptions', label: 'Disruptions', icon: TriangleAlert },
   { href: '/pnr', label: 'PNR', icon: Ticket },
   { href: '/onboard', label: 'On-board', icon: Navigation },
+  { href: '/cell-towers', label: 'Cell towers', icon: RadioTower },
   { href: '/about', label: 'About', icon: Info },
 ];
 
