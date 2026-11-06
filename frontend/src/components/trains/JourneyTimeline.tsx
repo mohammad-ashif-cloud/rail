@@ -136,7 +136,8 @@ export function JourneyTimeline({
     if (journey.actual_departure) {
       const d = journey.departure_delay_minutes ?? 0;
       departure = { kind: 'actual', value: clock(journey.actual_departure, journeyDate), delay: d, title: `Departed (reported)${journey.departure_delay_minutes !== null ? `, ${formatDelay(d)}` : ''}` };
-    } else if (ahead && row.stop.is_halt && delay !== null) {
+    } else if ((ahead || (showEta && row.display === 'current' && live?.running_status === 'at_station')) && row.stop.is_halt && delay !== null) {
+      // Ahead, or standing at the platform now: it has not left yet.
       const etd = expectedArrival(journey.scheduled_departure, null, delay, NO_USUAL);
       if (etd) departure = { kind: 'expected', value: clock(etd.iso, journeyDate), delay: etd.minutes, title: `Expected departure if the reported ${formatDelay(etd.minutes)} holds` };
     }

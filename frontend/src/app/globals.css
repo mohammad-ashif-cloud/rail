@@ -1724,3 +1724,17 @@ a.rv-card-link:hover {
 /* Expected / usual arrival times next to the timetable. */
 .rv-eta { color: var(--rv-text-muted); }
 .rv-eta[data-basis='current'] { color: var(--rv-estimated); }
+
+/* On-board speedometer (the phone's own GPS speed). */
+.rv-speedo { max-width: 240px; margin: 0 auto; text-align: center; }
+.rv-speedo svg { display: block; width: 100%; height: auto; }
+.rv-speedo-track,
+.rv-speedo-value { fill: none; stroke-width: 10; stroke-linecap: round; }
+.rv-speedo-track { stroke: var(--rv-border-strong); }
+.rv-speedo-value { stroke: var(--rv-accent); }
+.rv-speedo-tick { stroke: var(--rv-text-faint); stroke-width: 2; }
+.rv-speedo-label { fill: var(--rv-text-muted); font-size: 9px; font-family: var(--rv-font-mono); }
+.rv-speedo-needle { stroke: var(--rv-estimated); stroke-width: 3; stroke-linecap: round; }
+.rv-speedo-hub { fill: var(--rv-estimated); }
+.rv-speedo figcaption { margin-top: -6px; }
+.rv-speedo-number { font-size: 2rem; font-weight: 700; color: var(--rv-text); }

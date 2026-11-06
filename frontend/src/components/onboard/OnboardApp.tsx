@@ -19,6 +19,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { isNativeApp } from '@/lib/native/platform';
 import { DestinationAlarmCard } from './DestinationAlarmCard';
 import { ShareCard } from './ShareCard';
+import { Speedometer } from './Speedometer';
 import { useOnboardTracking, type TrackingReading, type TrackingState } from './useOnboardTracking';
 
 const subscribeOnline = (notify: () => void) => {
@@ -174,15 +175,19 @@ function OnboardJourney({ pack, online, onUpdate }: { pack: JourneyPack; online:
   const reportedAt = pack.status?.live.last_reported_at ?? null;
   const usual = useMemo(() => new Map(Object.entries(pack.usual ?? {})), [pack.usual]);
 
-  // Opened from the train page's "Inside this train?" with GPS chosen: start tracking right away (once).
-  const { start } = tracking;
+  // Opened from the train page's "Inside this train?" with GPS chosen: start tracking right away. The request leaves
+  // the URL only once tracking has started (React's development double mount stops the first watch and starts again).
+  const { start, state: trackingState } = tracking;
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get('start') !== 'gps' || decodeURIComponent(url.hash.slice(1)) !== pack.id) return;
+    if (trackingState === 'off') {
+      start();
+      return;
+    }
     url.searchParams.delete('start');
     window.history.replaceState(null, '', url);
-    start();
-  }, [start, pack.id]);
+  }, [start, trackingState, pack.id]);
 
   return (
     <div className="d-flex flex-column gap-3 min-w-0">
@@ -461,8 +466,11 @@ function TrackingBody({
   );
   return (
     <>
-      <div className="row g-3">
-        <div className="col-12 col-md-6">
+      <div className="row g-3 align-items-center">
+        <div className="col-12 col-sm-5">
+          <Speedometer kmh={speedKmh} />
+        </div>
+        <div className="col-12 col-sm-7">
           <div className="rv-stat-label">{located.atHalt ? 'At' : 'Next halt'}</div>
           <div className="fs-5 fw-semibold text-truncate">{(located.atHalt ?? located.nextHalt)?.name ?? 'End of route'}</div>
           {!located.atHalt && located.nextHalt && (
@@ -477,16 +485,10 @@ function TrackingBody({
               Passing {passing.name} <span className="rv-mono">{passing.code}</span> (no stop)
             </div>
           )}
-        </div>
-        <div className="col-6 col-md-3">
-          <div className="rv-stat-label">Speed</div>
-          <div className="fw-semibold">{speedKmh !== null ? `${Math.round(speedKmh)} km/h` : '—'}</div>
-          <div className="small text-faint">measured by your phone</div>
-        </div>
-        <div className="col-6 col-md-3">
-          <div className="rv-stat-label">At this speed</div>
-          <div className="fw-semibold">{minutes !== null ? `about ${minutes} min` : '—'}</div>
-          <div className="small text-faint">rough estimate</div>
+          <div className="small text-muted-rv mt-2">
+            At this speed: <span className="fw-semibold text-body">{minutes !== null ? `about ${minutes} min` : '—'}</span>{' '}
+            <span className="text-faint">to the next halt (rough estimate)</span>
+          </div>
         </div>
       </div>
       {located.atHalt && located.nextHalt && (
@@ -498,6 +500,12 @@ function TrackingBody({
       {percent !== null && (
         <div className="rv-progress mt-3" role="progressbar" aria-label="Distance along the route" aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100}>
           <span style={{ width: `${percent}%` }} />
+        </div>
+      )}
+      {total > 0 && (
+        <div className="small text-muted-rv mt-1">
+          About {Math.round(located.alongKm)} km covered · {Math.round(Math.max(0, total - located.alongKm))} km to the destination{' '}
+          <span className="text-faint">(along the saved route line)</span>
         </div>
       )}
       {meta}

@@ -388,6 +388,15 @@ describe('JourneyTracker', () => {
     expect(screen.getByText(/Arrival at Test Station TCCC/).parentElement).toHaveTextContent('expected 12:20');
   });
 
+  it('while standing at the reported station, expects its departure with the reported delay', async () => {
+    const status = { ...reportedStatus('2026-11-02'), running_status: 'at_station' as const };
+    status.stops[1] = { ...status.stops[1], actual_arrival: '2026-11-02T11:08:00+05:30', arrival_delay_minutes: 8 };
+    render(<JourneyTracker trainNumber="90001" stops={TEST_STOPS} />);
+    await answer(0, status);
+    expect(within(row('TBBB')).getByTitle(/Arrived/)).toHaveTextContent('11:08');
+    expect(within(row('TBBB')).getByTitle('Expected departure if the reported 10m late holds')).toHaveTextContent('11:20');
+  });
+
   it('without a reported delay, shows when the train usually arrives', async () => {
     provider = { '/punctuality': punctuality };
     render(<JourneyTracker trainNumber="90001" stops={TEST_STOPS} />);

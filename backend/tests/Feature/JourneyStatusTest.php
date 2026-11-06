@@ -142,6 +142,40 @@ class JourneyStatusTest extends TestCase
         $this->assertSame(2, TrainStationEvent::query()->count());
     }
 
+    public function test_observed_arrival_at_the_station_the_train_stands_at_is_kept(): void
+    {
+        $this->line();
+        $body = $this->fixture();
+        $body['data']['lastUpdatedAt'] = '2026-10-31T11:12:00+05:30';
+        $body['data']['currentLocation'] = ['stationCode' => 'TBBB', 'sequence' => 2, 'status' => 'at-station', 'delayMinutes' => 8];
+        // Standing at the platform: not "arrived"/"departed" yet; the departure is still a forecast (after the report).
+        $body['data']['route'][1]['status'] = 'at-station';
+        $body['data']['route'][1]['provenance'] = 'observed';
+        $body['data']['route'][1]['actualDeparture'] = '2026-10-31T11:20:00+05:30';
+        $this->enableRailRadar($body);
+
+        $this->getJson('/api/v1/trains/90001/live?date=2026-10-31')
+            ->assertOk()
+            ->assertJsonPath('data.running_status', 'at_station')
+            ->assertJsonPath('data.stops.1.actual_arrival', '2026-10-31T11:08:00+05:30')
+            ->assertJsonPath('data.stops.1.arrival_delay_minutes', 8)
+            ->assertJsonPath('data.stops.1.actual_departure', null);
+    }
+
+    public function test_times_at_the_current_station_need_observed_provenance(): void
+    {
+        $this->line();
+        $body = $this->fixture();
+        $body['data']['lastUpdatedAt'] = '2026-10-31T11:12:00+05:30';
+        $body['data']['currentLocation'] = ['stationCode' => 'TBBB', 'sequence' => 2, 'status' => 'at-station'];
+        $body['data']['route'][1]['status'] = 'at-station';
+        $this->enableRailRadar($body);
+
+        $this->getJson('/api/v1/trains/90001/live?date=2026-10-31')
+            ->assertOk()
+            ->assertJsonPath('data.stops.1.actual_arrival', null);
+    }
+
     public function test_archived_events_are_scoped_to_their_journey_date(): void
     {
         $this->line();

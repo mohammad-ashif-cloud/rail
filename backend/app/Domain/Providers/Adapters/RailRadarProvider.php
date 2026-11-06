@@ -149,16 +149,18 @@ class RailRadarProvider implements RailwayDataProvider
             distanceKm: $atStation ? null : $this->number($current['distanceFromOriginKm'] ?? null),
             routeKm: $atStation ? [] : $this->routeAround($data['route'] ?? null, $current['sequence'] ?? null),
             nextScheduledArrival: $this->scheduledArrival($data['route'] ?? null, $data['nextHalt'] ?? null),
-            stationEvents: $this->stationEvents($data['route'] ?? null),
+            stationEvents: $this->stationEvents($data['route'] ?? null, $current['sequence'] ?? null),
         );
     }
 
     /**
-     * Actual arrival/departure times at stops already reached. Forecasts (provenance `predicted`) are skipped.
+     * Actual arrival/departure times at stops already reached, and at the stop the train is at now when the provider
+     * marks its times as observed (its status there is not arrived/departed while the train stands at the platform).
+     * Forecasts (provenance `predicted`) are skipped.
      *
      * @return list<array<string, mixed>>
      */
-    private function stationEvents(mixed $route): array
+    private function stationEvents(mixed $route, mixed $currentSequence = null): array
     {
         if (! is_array($route)) {
             return [];
@@ -166,7 +168,12 @@ class RailRadarProvider implements RailwayDataProvider
 
         $events = [];
         foreach ($route as $stop) {
-            if (! is_array($stop) || ($stop['provenance'] ?? null) === 'predicted' || ! in_array($stop['status'] ?? null, self::REACHED, true)) {
+            if (! is_array($stop) || ($stop['provenance'] ?? null) === 'predicted') {
+                continue;
+            }
+            $reached = in_array($stop['status'] ?? null, self::REACHED, true);
+            $observedHere = is_int($currentSequence) && ($stop['sequence'] ?? null) === $currentSequence && ($stop['provenance'] ?? null) === 'observed';
+            if (! $reached && ! $observedHere) {
                 continue;
             }
             $code = $this->code($stop['stationCode'] ?? null);
