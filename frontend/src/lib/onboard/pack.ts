@@ -33,6 +33,8 @@ export interface JourneyPack {
   share?: { enabled: boolean; token: string } | null;
   /** Mobile network cells learned along the route, for an approximate position without GPS (Android app only). */
   cells?: PackCell[] | null;
+  /** Station code -> average arrival delay in minutes over recent runs, for "usually arrives" times (absent on older packs). */
+  usual?: Record<string, number> | null;
 }
 
 export const packId = (trainNumber: string, journeyDate: string) => `${trainNumber}:${journeyDate}`;
@@ -47,6 +49,7 @@ export function buildPack(input: {
   track: LngLat[] | null;
   live: LiveStatus | null;
   cells?: PackCell[] | null;
+  usual?: Map<string, number> | null;
   now?: Date;
 }): JourneyPack | null {
   const stationPoints = input.stops
@@ -70,6 +73,7 @@ export function buildPack(input: {
     // Only a status for this exact journey date is kept.
     status: input.live && input.live.journey_date === input.journeyDate ? { live: input.live, fetchedAt: savedAt } : null,
     cells: input.cells ?? null,
+    usual: input.usual && input.usual.size > 0 ? Object.fromEntries(input.usual) : null,
   };
 }
 

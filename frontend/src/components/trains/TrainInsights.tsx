@@ -23,8 +23,8 @@ const QUOTAS: { code: string; label: string }[] = [
 
 /* Current provider data about the train: punctuality and coach position (main column), seats and fare (below). */
 
-export function PunctualityCard({ trainNumber }: { trainNumber: string }) {
-  const state = useProvider<Punctuality>(`/trains/${trainNumber}/punctuality`);
+/** `state` comes from the journey tracker, which also uses the per-station averages for "usually arrives" times. */
+export function PunctualityCard({ state }: { state: ProviderState<Punctuality> }) {
   const data = providerData(state);
   const [open, setOpen] = useState(false);
   const s = data?.summary;

@@ -6,16 +6,18 @@ import axios from 'axios';
 import { CircleAlert, RefreshCw } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { describeError } from '@/lib/api/errors';
-import type { Disruption, LiveStatus, TimetableSource, NearbyTrainsResponse, TrackGeometry, TrainSchedule, TrainStop } from '@/lib/api/types';
+import type { Disruption, LiveStatus, TimetableSource, NearbyTrainsResponse, Punctuality, TrackGeometry, TrainSchedule, TrainStop } from '@/lib/api/types';
 import { providerData, useProvider } from '@/lib/api/useProvider';
 import { formatDelay, formatLocalTime, RUNNING_STATUS_LABELS, todayInIndia } from '@/lib/format';
 import { formatJourneyDate, parts, relativeDay } from '@/lib/journey/dates';
+import { formatKm, routeDistance, type RouteDistance } from '@/lib/journey/distance';
+import { expectedArrival, reportedDelay, usualDelays } from '@/lib/journey/eta';
 import { basisDescription, clock, progressLabel, timelineRows } from '@/lib/journey/timeline';
 import { filterNearby, type RelativeFilter, type SourceFilter } from '@/lib/trains/nearby';
 import { Banner } from '@/components/ui/Banner';
 import { DemoBadge, FreshnessBadge, LocationBadge } from '@/components/ui/Badges';
 import { DatePicker } from '@/components/ui/DatePicker';
-import { SaveOfflineButton } from '@/components/onboard/SaveOfflineButton';
+import { OnboardPrompt } from '@/components/onboard/OnboardPrompt';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { DisruptionNotice } from './DisruptionNotice';
 import { JourneyTimeline } from './JourneyTimeline';
@@ -105,6 +107,11 @@ export function JourneyTracker({
   const schedule = providerData(useProvider<TrainSchedule>(`/trains/${trainNumber}/schedule`));
   const track = providerData(useProvider<TrackGeometry>(`/trains/${trainNumber}/track`));
   const disruptions = providerData(useProvider<Disruption[]>(`/trains/${trainNumber}/disruptions`));
+  const punctuality = useProvider<Punctuality>(`/trains/${trainNumber}/punctuality`);
+  const punctualityData = providerData(punctuality);
+  const usual = useMemo(() => usualDelays(punctualityData), [punctualityData]);
+  const trackCoordinates = track?.coordinates ?? null;
+  const distance = useMemo(() => routeDistance(stops, live, trackCoordinates), [stops, live, trackCoordinates]);
   const runDays = schedule?.train.run_days ?? null;
   const dayHint = useMemo(
     () => (runDays && runDays.length > 0 ? (iso: string) => (runDays.includes(WEEKDAY[parts(iso).weekday]) ? 'runs' : 'not-running') : undefined),
@@ -224,18 +231,19 @@ export function JourneyTracker({
                 <span className="d-block small mt-1">The scheduled stations are still shown below.</span>
               </Banner>
             ) : live ? (
-              <StatusBody live={live} />
+              <StatusBody live={live} usual={usual} destinationName={stops[stops.length - 1]?.station?.name ?? null} distance={distance} />
             ) : null}
           </div>
 
           {!loading && live?.phase !== 'past' && (
-            <SaveOfflineButton
+            <OnboardPrompt
               trainNumber={trainNumber}
               trainName={trainName ?? trainNumber}
               journeyDate={date}
               stops={stops}
               track={track?.coordinates ?? null}
               live={live}
+              usual={usual}
               timetableLabel={timetableLabel}
               timetableCurrent={timetableSource ? timetableSource === 'railradar' : null}
             />
@@ -303,8 +311,10 @@ export function JourneyTracker({
             onSelect={selectFromTimeline}
             platforms={platforms}
             timetableLabel={timetableLabel}
+            usual={usual}
+            distance={distance}
           />
-          <PunctualityCard trainNumber={trainNumber} />
+          <PunctualityCard state={punctuality} />
           <CoachCard trainNumber={trainNumber} stops={stops} />
         </div>
       </div>
@@ -317,13 +327,31 @@ export function JourneyTracker({
   );
 }
 
-function StatusBody({ live }: { live: LiveStatus }) {
+/** "08:33 (+1)" for a time on a later day of the journey. */
+const withDay = (c: { time: string; dayOffset: number } | null) => (c ? `${c.time}${c.dayOffset > 0 ? ` (+${c.dayOffset})` : ''}` : '—');
+
+function StatusBody({
+  live,
+  usual,
+  destinationName,
+  distance,
+}: {
+  live: LiveStatus;
+  usual: Map<string, number>;
+  destinationName: string | null;
+  distance: RouteDistance | null;
+}) {
   const label = progressLabel(live);
   const hasRunningData = live.timeline_basis !== 'none' || live.provider !== null;
   const first = live.stops[0];
   const last = live.stops[live.stops.length - 1];
   const departs = clock(first?.scheduled_departure ?? null, live.journey_date);
   const arrives = clock(last?.scheduled_arrival ?? null, live.journey_date);
+  const delay = reportedDelay(live);
+  const next = live.next_station;
+  // The backend's expected_arrival (scheduled + reported delay) wins; otherwise the station's usual delay.
+  const nextUsual = next && !next.expected_arrival ? expectedArrival(next.scheduled_arrival, next.code, null, usual) : null;
+  const destination = live.phase !== 'past' && last ? expectedArrival(last.scheduled_arrival, last.station_code, delay, usual) : null;
 
   return (
     <>
@@ -359,6 +387,12 @@ function StatusBody({ live }: { live: LiveStatus }) {
                 {live.next_station.schedule_source === 'open_dataset' ? 'Historical timetable' : 'Scheduled'}{' '}
                 {formatLocalTime(live.next_station.scheduled_arrival)}
                 {live.next_station.expected_arrival && <> · expected {formatLocalTime(live.next_station.expected_arrival)}</>}
+                {nextUsual && (
+                  <span className="rv-eta" title={`Average arrival delay here over recent runs: ${formatDelay(nextUsual.minutes)}`}>
+                    {' '}
+                    · usually {formatLocalTime(nextUsual.iso)}
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -377,6 +411,44 @@ function StatusBody({ live }: { live: LiveStatus }) {
             </div>
           </div>
         </div>
+      )}
+
+      {distance && (
+        <div className="row g-3 mb-3" aria-label="Distance">
+          <div className="col-4">
+            <div className="rv-stat-label">{distance.next ? `To ${distance.next.name}` : 'Next halt'}</div>
+            <div className="fw-semibold">{distance.next ? formatKm(distance.next.km) : '—'}</div>
+          </div>
+          <div className="col-4">
+            <div className="rv-stat-label">To destination</div>
+            <div className="fw-semibold">{formatKm(distance.leftKm)}</div>
+          </div>
+          <div className="col-4">
+            <div className="rv-stat-label">Covered</div>
+            <div className="fw-semibold">
+              {formatKm(distance.coveredKm)} <span className="small text-faint fw-normal">of {formatKm(distance.totalKm)}</span>
+            </div>
+          </div>
+          {distance.basis !== 'reported' && (
+            <div className="col-12 small text-faint mt-1">
+              {distance.basis === 'estimated' ? 'Distances from an estimated position, not GPS.' : 'Distances from the timetable position, assuming on-time running.'}
+            </div>
+          )}
+        </div>
+      )}
+
+      {destination && arrives && (
+        <p className="small mb-3">
+          <span className="text-faint">Arrival at {destinationName ?? last?.station_code ?? 'the destination'}: </span>
+          <span className="rv-eta" data-basis={destination.basis}>
+            {destination.basis === 'current' ? 'expected' : 'usually'} <span className="rv-mono">{withDay(clock(destination.iso, live.journey_date))}</span>
+          </span>{' '}
+          <span className="text-faint">
+            {destination.basis === 'current'
+              ? `(scheduled ${withDay(arrives)}, if the reported ${formatDelay(destination.minutes)} holds)`
+              : `(scheduled ${withDay(arrives)}; on average ${formatDelay(destination.minutes)} over recent runs)`}
+          </span>
+        </p>
       )}
 
       {label && live.progress.percent !== null && (

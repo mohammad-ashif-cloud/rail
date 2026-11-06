@@ -9,6 +9,12 @@ import { trainGeoJSON } from './map/journeyOverlays';
 
 const get = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api/client', () => ({ api: { get } }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+const mobile = vi.hoisted(() => ({ value: true }));
+vi.mock('@/lib/device', () => ({ useIsMobileDevice: () => mobile.value }));
+const savePack = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/onboard/store', () => ({ savePack }));
 
 // Stand-in for the MapLibre map (covered by JourneyMap.test.tsx): exposes the props the tracker passes.
 vi.mock('next/dynamic', () => ({
@@ -58,6 +64,11 @@ beforeEach(() => {
     );
   });
   Element.prototype.scrollIntoView = vi.fn();
+  push.mockReset();
+  savePack.mockReset();
+  savePack.mockResolvedValue(undefined);
+  localStorage.clear();
+  mobile.value = true;
 });
 
 afterEach(() => {
@@ -73,6 +84,12 @@ function pickDate(name: string, year?: string) {
   if (year) fireEvent.change(screen.getByLabelText('Year'), { target: { value: year } });
   fireEvent.click(screen.getByRole('button', { name }));
 }
+
+const punctuality = {
+  summary: { average_arrival_delay_minutes: 15, average_departure_delay_minutes: 10, punctuality_percent: 40, max_delay_station: null },
+  stations: [{ sequence: 4, code: 'TCCC', name: 'Test Station TCCC', day: 1, scheduled_arrival: '12:10', scheduled_departure: null, average_arrival_delay_minutes: 15, average_departure_delay_minutes: null }],
+  basis: 'Test basis',
+};
 
 const row = (code: string) => screen.getByText(`Test Station ${code}`, { selector: '.rv-journey-stop span span' }).closest('li')!;
 
@@ -152,7 +169,7 @@ describe('JourneyTracker', () => {
     render(<JourneyTracker trainNumber="90001" stops={TEST_STOPS} />);
     await answer(0, reportedStatus('2026-11-02'));
     expect(row('TAAA')).toHaveAttribute('data-display', 'passed');
-    expect(within(row('TAAA')).getByText(/Departed/)).toHaveTextContent('Departed 10:05 (5m late)');
+    expect(within(row('TAAA')).getByTitle('Departed (reported), 5m late')).toHaveTextContent('10:05');
     expect(row('TBBB')).toHaveAttribute('data-display', 'current');
     expect(within(row('TBBB')).getByText('Last reported station')).toBeInTheDocument();
     expect(within(row('TBBB')).getByText(/Estimated position between/)).toBeInTheDocument();
@@ -302,9 +319,90 @@ describe('JourneyTracker', () => {
     render(<JourneyTracker trainNumber="90001" stops={TEST_STOPS} />);
     await answer(0, status);
 
-    const late = within(row('TAAA')).getByText(/Departed/);
+    const late = within(row('TAAA')).getByTitle(/Departed/);
     expect(late).toHaveAttribute('data-late', 'true'); // 5 min late
-    expect(within(row('TBBB')).getByText(/Arrived/)).toHaveAttribute('data-late', 'true');
-    expect(within(row('TBBB')).getByText(/Departed/)).not.toHaveAttribute('data-late'); // on time
+    expect(within(row('TBBB')).getByTitle(/Arrived/)).toHaveAttribute('data-late', 'true');
+    expect(within(row('TBBB')).getByTitle(/Departed/)).not.toHaveAttribute('data-late'); // on time
+  });
+
+  it('asks a passenger of a running journey once whether they are on board; No closes it', async () => {
+    render(<JourneyTracker trainNumber="90001" trainName="Test Express" stops={TEST_STOPS} />);
+    await answer(0, liveStatus());
+    const dialog = screen.getByRole('dialog', { name: 'Inside this train?' });
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'No' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(savePack).not.toHaveBeenCalled();
+    expect(localStorage.getItem('rv-onboard-choice:90001:2026-11-02')).toBe('no');
+    // Still available on request.
+    fireEvent.click(screen.getByRole('button', { name: 'On this train?' }));
+    expect(screen.getByRole('dialog', { name: 'Inside this train?' })).toBeInTheDocument();
+  });
+
+  it('never asks on a desktop computer', async () => {
+    mobile.value = false;
+    render(<JourneyTracker trainNumber="90001" stops={TEST_STOPS} />);
+    await answer(0, liveStatus());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'On this train?' })).not.toBeInTheDocument();
+  });
+
+  it('does not ask by itself for a journey that has not started', async () => {
+    render(<JourneyTracker trainNumber="90001" stops={TEST_STOPS} />);
+    await answer(0, futureStatus('2026-11-02'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'On this train?' })).toBeInTheDocument();
+  });
+
+  it('with GPS chosen, saves the journey (with usual delays) and opens On-board tracking', async () => {
+    provider = { '/punctuality': punctuality };
+    render(<JourneyTracker trainNumber="90001" trainName="Test Express" stops={TEST_STOPS} />);
+    await answer(0, liveStatus());
+    fireEvent.click(screen.getByRole('button', { name: 'On this train?' }));
+    const dialog = screen.getByRole('dialog', { name: 'Inside this train?' });
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Yes' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /GPS/ }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/onboard?start=gps#90001%3A2026-11-02'));
+    expect(savePack).toHaveBeenCalledWith(expect.objectContaining({ id: '90001:2026-11-02', usual: { TCCC: 15 } }));
+  });
+
+  it('with the mobile network chosen, stays on the page and says how the journey is followed', async () => {
+    render(<JourneyTracker trainNumber="90001" stops={TEST_STOPS} />);
+    await answer(0, liveStatus());
+    fireEvent.click(screen.getByRole('button', { name: 'On this train?' }));
+    const dialog = screen.getByRole('dialog', { name: 'Inside this train?' });
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Yes' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /Mobile network/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByText(/following the live status over mobile data/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Switch to GPS/ })).toHaveAttribute('href', '/onboard?start=gps#90001%3A2026-11-02');
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('shifts upcoming halts by the reported delay', async () => {
+    render(<JourneyTracker trainNumber="90001" stops={TEST_STOPS} />);
+    await answer(0, reportedStatus('2026-11-02'));
+    expect(within(row('TCCC')).getByTitle('Expected arrival if the reported 10m late holds')).toHaveTextContent('12:20');
+    // Stations already reported, and pass-through points, get no expected time.
+    expect(within(row('TBBB')).queryByTitle(/Expected/)).not.toBeInTheDocument();
+    expect(within(row('TPAS')).queryByTitle(/Expected/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Arrival at Test Station TCCC/).parentElement).toHaveTextContent('expected 12:20');
+  });
+
+  it('without a reported delay, shows when the train usually arrives', async () => {
+    provider = { '/punctuality': punctuality };
+    render(<JourneyTracker trainNumber="90001" stops={TEST_STOPS} />);
+    await answer(0, liveStatus());
+    await waitFor(() => expect(within(row('TCCC')).getByTitle(/Usual arrival/)).toHaveTextContent('~12:25'));
+    expect(within(row('TBBB')).queryByTitle(/Usual arrival/)).not.toBeInTheDocument(); // no average for it
+    expect(screen.getByText(/Arrival at Test Station TCCC/).parentElement).toHaveTextContent('usually 12:25');
+  });
+
+  it('never shows expected times for a past journey', async () => {
+    provider = { '/punctuality': punctuality };
+    render(<JourneyTracker trainNumber="90001" stops={TEST_STOPS} />);
+    await answer(0, { ...reportedStatus('2026-11-02'), phase: 'past' });
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Punctuality' })).toHaveTextContent('Average arrival delay'));
+    expect(screen.queryByTitle(/Expected|Usual/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Arrival at/)).not.toBeInTheDocument();
   });
 });
