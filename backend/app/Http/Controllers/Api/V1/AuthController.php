@@ -8,8 +8,10 @@ use App\Http\Requests\Api\V1\RegisterRequest;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -19,6 +21,8 @@ use Illuminate\Validation\ValidationException;
 class AuthController extends Controller
 {
     private const TOKEN_TTL_DAYS = 30;
+
+    public const DUMMY_HASH_CACHE_KEY = 'auth:dummy-password-hash';
 
     public function register(RegisterRequest $request): JsonResponse
     {
@@ -32,7 +36,11 @@ class AuthController extends Controller
     {
         $user = User::query()->where('email', $request->validated('email'))->first();
 
-        if (! $user || ! Hash::check($request->validated('password'), $user->password)) {
+        // Always run one password verification, against a dummy hash when the account does not exist, so an unknown
+        // email is not answered measurably faster than a wrong password. Both failures get the same 422 and message.
+        $valid = Hash::check($request->validated('password'), $user?->password ?? $this->dummyPasswordHash());
+
+        if (! $user || ! $valid) {
             throw ValidationException::withMessages(['email' => 'These credentials do not match our records.']);
         }
 
@@ -87,6 +95,25 @@ class AuthController extends Controller
                 'expires_at' => $expires->toIso8601String(),
             ],
         ], $status)->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * A hash of a random password, made with the current hashing driver and cost (so verifying it costs the same as
+     * a real account's). Cached, because making it on every request would cost an extra hash and add its own timing
+     * signal; remade when the hashing configuration changes.
+     *
+     * Limitations: the database lookup for an existing email, and accounts whose stored hash uses an older cost, can
+     * still make response times differ slightly. This narrows the timing gap; it is not constant-time.
+     */
+    private function dummyPasswordHash(): string
+    {
+        $hash = Cache::get(self::DUMMY_HASH_CACHE_KEY);
+        if (! is_string($hash) || Hash::needsRehash($hash)) {
+            $hash = Hash::make(Str::random(64));
+            Cache::forever(self::DUMMY_HASH_CACHE_KEY, $hash);
+        }
+
+        return $hash;
     }
 
     /** @return array<string, mixed> */
