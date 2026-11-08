@@ -13,6 +13,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 /**
  * Import history for administrators. Imports themselves run from the command line
@@ -75,13 +77,20 @@ class CellImportController extends Controller
             'endpoints.*.credits' => ['required', 'integer', 'min:0', 'max:100000000'],
             'daily_limit' => ['nullable', 'integer', 'min:0', 'max:100000000'],
             'note' => ['nullable', 'string', 'max:500'],
+            // Replace an earlier entry for the same day explicitly; it stays, marked superseded.
+            'corrects_id' => ['nullable', 'integer', 'exists:cell_api_usage_reconciliations,id'],
+            'correction_reason' => ['nullable', 'required_with:corrects_id', 'string', 'min:5', 'max:500'],
         ]);
         $endpoints = [];
         foreach ($data['endpoints'] as $e) {
             $endpoints[CreditReconciler::endpoint($e['endpoint'])] = ['requests' => (int) $e['requests'], 'credits' => (int) $e['credits']];
         }
-        $entry = $reconciler->record(CarbonImmutable::createFromFormat('!Y-m-d', $data['usage_date'], 'UTC'), $endpoints,
-            $data['daily_limit'] ?? null, $data['note'] ?? null, $request->user()->id);
+        try {
+            $entry = $reconciler->record(CarbonImmutable::createFromFormat('!Y-m-d', $data['usage_date'], 'UTC'), $endpoints,
+                $data['daily_limit'] ?? null, $data['note'] ?? null, $request->user()->id, $data['corrects_id'] ?? null, $data['correction_reason'] ?? null);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['corrects_id' => $e->getMessage()]);
+        }
 
         return response()->json(['data' => $this->reconciliation($entry, $reconciler)], 201);
     }
@@ -98,6 +107,10 @@ class CellImportController extends Controller
             'local_requests' => $r->local_requests,
             'local_estimated_credits' => $r->local_estimated_credits,
             'endpoints' => $reconciler->compare($r),
+            'excess_credits' => $r->excessCredits(),
+            'corrects_id' => $r->corrects_id,
+            'correction_reason' => $r->correction_reason,
+            'superseded_by' => $r->superseded_by,
             'note' => $r->note,
         ];
     }

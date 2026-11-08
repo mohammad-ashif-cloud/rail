@@ -85,6 +85,9 @@ return [
         // Paged to the end but fewer unique cells than counted: accepted within this gap.
         'count_tolerance_percent' => 2,
         'count_tolerance_min' => 2,
+        // Beyond the tolerance but below this share, a fully paged tile is kept as partial_with_known_gap (gap recorded)
+        // instead of being split and fetched again. At or above it, the tile is split (or partial at the smallest size).
+        'known_gap_max_percent' => 10,
     ],
 
     'import' => [

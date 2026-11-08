@@ -152,3 +152,66 @@ with `samples = 1` and so labelled `low` quality.
 API results are CC BY-SA 4.0 like the downloads ([licensing](opencellid-licensing.md)); every page, map layer and API
 response that shows them carries "Cell tower data from OpenCellID, licensed under CC BY-SA 4.0." with source and
 licence links.
+
+## Audit 2026-11-06 and fixes
+
+A dashboard screenshot (getInArea 235 requests / 4,174 credits, getInAreaSize 29 / 58) was compared with the local
+log. Up to request #460 (13:38:02 UTC), plus the 3 earlier probe calls, the local log reproduces all three figures
+exactly: the screenshot was taken about 30 s before the run ended (243 credits later). Empty getInArea answers (229 that
+day) do not appear on the dashboard. All 4,351 returned cells were stored once. Fixes:
+
+1. **Report:** `fetch-area` prints *This invocation* and *Run #N total* side by side, then tiles of this invocation
+   and tiles of the grid by status. A resumed run starts from its saved totals; the two are never mixed.
+2. **Run credits:** run #1's `api_credits` (4,194: 15 old-model credits + 4,179) was re-derived from the request log
+   (4,409). Done by migration `2026_11_06_160000` via `RunCreditCorrector`, idempotent, recorded in
+   `cell_data_corrections` (old value, new value, reason). Cell records were not touched.
+3. **Monotonic reconciliation:** the dashboard excess counted in the budget is, per day, the **largest** excess among
+   that day's active entries. A later snapshot taken before the dashboard caught up (lower than the local log) cannot
+   reduce it. A wrong entry is replaced only explicitly: `reconcile ... --corrects=<id> --reason="..."` (or
+   `corrects_id` + `correction_reason` in the admin API). The replaced entry stays, marked `superseded_by`.
+4. **Known gaps:** tiles over 250 cells are still split before paging. A smaller tile is paged to the end (a short
+   page ends it). If its unique cells fall short of the count by more than the tolerance (2 % / 2 cells) but **less than
+   10 %**, it becomes `partial_with_known_gap` with `expected_count`, `unique_cells`, `gap_cells`, `gap_percent` and
+   `gap_recorded_at`: stored, never marked complete, skipped by later runs, fetched again only with
+   `fetch-area --refresh-gaps`. A gap of 10 % or more still splits the tile (or marks it `partial` at the smallest
+   size). The migration reclassified the 5 tiles split under the old rule (gaps 3.06–8.14 %, 42 cells in total) whose
+   quadrants had never been fetched, removing those 20 quadrant tiles; the size pre-split `r8c51` (278 cells) is
+   unchanged. Each change is in `cell_data_corrections`.
+
+## Tile states (since 2026-11-08)
+
+Only one state means an independent count matched; reports never add the others to it.
+
+| Status | Meaning | Fetched again by a normal run? |
+|---|---|---|
+| `completed_verified` | getInAreaSize count = unique records stored | no |
+| `completed_unverified` | the first page was short (< 50), so no count was requested: complete as answered, not independently checked | no |
+| `completed_with_tolerance_gap` | counted; a shortfall within the tolerance (2 % or 2 cells); `gap_cells`, `gap_percent`, `gap_recorded_at` stored | no |
+| `completed_with_count_excess` | counted; more unique records than the count; every record kept, `excess_cells`, `excess_percent` stored ("Significant" at ≥ 10 %). Never split for a small excess: a smaller box cannot fix a count that is too low | no |
+| `partial_with_known_gap` | counted; a shortfall above the tolerance and below 10 %; gap stored; not complete | only with `--refresh-gaps` |
+| `partial` | a shortfall of 10 % or more at the smallest tile size | no |
+| `split` | replaced by four quadrant tiles (count over 250, a shortfall of 10 % or more, or full pages far beyond the count) | no (its children are) |
+| `pending`, `in_progress`, `failed` | waiting / interrupted / failed (retried up to 3 times) | yes |
+
+Paging continues until a short page ends the result set, not merely until the count, so a count that is too low shows
+up as an excess instead of a false exact match. It is capped at count + 250; still full pages there split the tile (or
+record a significant excess at the smallest size).
+
+Migration `2026_11_08_100000` reclassified every legacy `completed` tile from stored data (no request): on the dev
+database 414 → `completed_unverified`, 20 → `completed_verified`, 3 → `completed_with_tolerance_gap` (r2c52, r5c52,
+r11c12, each one cell short), one `cell_data_corrections` row each. Cells, offsets, counts and parent/child links were
+not changed.
+
+## Migration recovery (MySQL)
+
+MySQL commits schema changes immediately, so a migration that fails half-way is not rolled back. The OpenCelliD
+migrations `2026_11_06_160000` and `2026_11_08_100000` check every schema step (`hasTable` / `hasColumn`; re-applying a
+column change is harmless) and their data steps only touch rows still in the old state, so after fixing the cause:
+
+1. `.\rv.cmd artisan migrate:status`: the failed migration shows as *Pending* (it is only recorded when it finishes).
+2. `.\rv.cmd migrate`: it re-runs, skips what already exists, and finishes the data step.
+3. Check `cell_data_corrections` for the audit rows and the tile counts in `railverse:opencellid:status`.
+
+Rollback (`migrate:rollback`) never drops `cell_data_corrections` while it holds rows. Rolling back `2026_11_08_100000`
+writes an audit row per tile it returns to `completed`, including the excess values of the columns it removes.
+Rolling back `2026_11_06_160000` does not reverse its data corrections; the audit rows hold the old values.

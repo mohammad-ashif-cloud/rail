@@ -15,6 +15,8 @@ use InvalidArgumentException;
     {--endpoint=* : Dashboard totals per endpoint as name=requests:credits, e.g. getInArea=12:288}
     {--daily-limit= : Daily credit limit shown on the dashboard}
     {--note= : Free text (where the figures came from)}
+    {--corrects= : Id of an earlier entry for the same day that this one replaces (it stays, marked superseded)}
+    {--reason= : Why the earlier entry is replaced (required with --corrects)}
     {--list : Show recorded reconciliations instead}')]
 #[Description('Record OpenCelliD dashboard usage for a day and compare it with the local request log (no API request)')]
 class OpenCellIdReconcile extends Command
@@ -22,10 +24,12 @@ class OpenCellIdReconcile extends Command
     public function handle(CreditReconciler $reconciler): int
     {
         if ($this->option('list')) {
-            $this->table(['date', 'recorded', 'dashboard req / credits', 'local req / est. credits', 'limit', 'note'],
-                CellApiUsageReconciliation::query()->latest('recorded_at')->limit(30)->get()->map(fn ($r) => [
-                    $r->usage_date->toDateString(), $r->recorded_at->toDateTimeString(), "{$r->dashboard_requests} / {$r->dashboard_credits}",
-                    "{$r->local_requests} / ~{$r->local_estimated_credits}", $r->dashboard_daily_limit ?? '—', $r->note,
+            $this->table(['id', 'date', 'recorded', 'dashboard req / credits', 'local req / est. credits', 'excess', 'limit', 'state', 'note'],
+                CellApiUsageReconciliation::query()->latest('recorded_at')->latest('id')->limit(30)->get()->map(fn ($r) => [
+                    $r->id, $r->usage_date->toDateString(), $r->recorded_at->toDateTimeString(), "{$r->dashboard_requests} / {$r->dashboard_credits}",
+                    "{$r->local_requests} / ~{$r->local_estimated_credits}", $r->excessCredits(), $r->dashboard_daily_limit ?? '—',
+                    $r->superseded_by ? "superseded by #{$r->superseded_by}" : ($r->corrects_id ? "corrects #{$r->corrects_id}: {$r->correction_reason}" : 'active'),
+                    $r->note,
                 ])->all());
 
             return self::SUCCESS;
@@ -45,7 +49,12 @@ class OpenCellIdReconcile extends Command
             if ($limit !== null && ! ctype_digit((string) $limit)) {
                 throw new InvalidArgumentException('--daily-limit must be a whole number.');
             }
-            $entry = $reconciler->record($date, $endpoints, $limit !== null ? (int) $limit : null, $this->option('note'), null);
+            $corrects = $this->option('corrects');
+            if ($corrects !== null && ! ctype_digit((string) $corrects)) {
+                throw new InvalidArgumentException('--corrects must be an entry id (see --list).');
+            }
+            $entry = $reconciler->record($date, $endpoints, $limit !== null ? (int) $limit : null, $this->option('note'), null,
+                $corrects !== null ? (int) $corrects : null, $this->option('reason'));
         } catch (InvalidArgumentException $e) {
             $this->error($e->getMessage());
 
@@ -58,10 +67,15 @@ class OpenCellIdReconcile extends Command
                 $endpoint, $c['dashboard_requests'], $c['dashboard_credits'], "{$c['local_requests']} ({$c['local_non_empty_requests']})", $c['local_results'],
                 $c['local_estimated_credits'], $c['credit_difference'], $c['observed_credits_per_request'] ?? '—', $c['observed_credits_per_result'] ?? '—',
             ])->values()->all());
-        $extra = max(0, $entry->dashboard_credits - $entry->local_estimated_credits);
+        if ($entry->corrects_id) {
+            $this->warn("Entry #{$entry->corrects_id} is superseded by #{$entry->id}: {$entry->correction_reason}");
+        }
+        $extra = $entry->excessCredits();
+        $counted = CellApiUsageReconciliation::excessPerDate($entry->usage_date)[$entry->usage_date->toDateString()] ?? 0;
         $this->line($extra > 0
-            ? "The dashboard shows {$extra} credits more than the local estimate for that day; they now count against the budget."
-            : 'The local estimate covers the dashboard figure for that day.');
+            ? "This entry shows {$extra} credits more than the local estimate for that day."
+            : 'This entry is not above the local estimate (e.g. a snapshot taken before the dashboard caught up).');
+        $this->line("Counted against the budget for {$entry->usage_date->toDateString()}: {$counted} credits (the largest excess of the day's active entries; a later, lower snapshot never reduces it).");
         $this->line('The ratios are evidence for config opencellid.api.credit_estimates; nothing was changed automatically.');
 
         return self::SUCCESS;

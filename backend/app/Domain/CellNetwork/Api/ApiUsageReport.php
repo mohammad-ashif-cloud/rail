@@ -47,6 +47,8 @@ class ApiUsageReport
                     && $limitEntry->recorded_at->gt($now->subDays($maxAge)),
             ],
             'estimated_used_last_24h' => $this->ledger->usedEstimate(),
+            // Included above: dashboard usage beyond the local log (largest excess per day, never reduced by a later snapshot).
+            'dashboard_excess_counted' => $this->ledger->unloggedDashboardCredits(),
             'estimated_remaining_budget' => $this->ledger->remainingEstimate(),
             'held_by_requests_in_flight' => (int) CellApiRequest::query()->where('status', CellApiRequest::RESERVED)->where('requested_at', '>=', $this->ledger->windowStart())->sum('reserved_credits'),
             'endpoints_last_24h' => $this->byEndpoint($this->ledger->windowStart(), $now->addSecond()),
@@ -65,12 +67,28 @@ class ApiUsageReport
                 ->where('status', CellApiRequest::SETTLED)->where('outcome', '!=', 'ok')->count(),
             'blocked_until' => $this->ledger->blockedUntil()?->toIso8601ZuluString(),
             'last_successful_fetch' => $lastOk ? CarbonImmutable::parse($lastOk, 'UTC')->toIso8601ZuluString() : null,
+            // One entry per state; only completed_verified is independently verified (TileStatus).
             'tiles' => [
-                'completed' => (int) ($tiles[CellApiTile::COMPLETED] ?? 0),
+                'completed_verified' => (int) ($tiles[CellApiTile::VERIFIED] ?? 0),
+                'completed_unverified' => (int) ($tiles[CellApiTile::UNVERIFIED] ?? 0),
+                'completed_with_tolerance_gap' => (int) ($tiles[CellApiTile::TOLERANCE_GAP] ?? 0),
+                'completed_with_count_excess' => (int) ($tiles[CellApiTile::COUNT_EXCESS] ?? 0),
+                // Paged to the end with a significant shortfall: stored, not complete (fetch-area --refresh-gaps).
+                'partial_with_known_gap' => (int) ($tiles[CellApiTile::KNOWN_GAP] ?? 0),
                 'partial' => (int) ($tiles[CellApiTile::PARTIAL] ?? 0),
                 'split' => (int) ($tiles[CellApiTile::SPLIT] ?? 0),
                 'pending' => (int) ($tiles[CellApiTile::PENDING] ?? 0) + (int) ($tiles[CellApiTile::IN_PROGRESS] ?? 0),
                 'failed' => (int) ($tiles[CellApiTile::FAILED] ?? 0),
+                // Should stay 0: legacy status, reclassified by migration 2026_11_08_100000.
+                'legacy_completed' => (int) ($tiles[CellApiTile::LEGACY_COMPLETED] ?? 0),
+            ],
+            'discrepancies' => $this->discrepancies($regionCode),
+            'known_gaps' => [
+                'tiles' => (int) ($tiles[CellApiTile::KNOWN_GAP] ?? 0),
+                'missing_cells' => (int) CellApiTile::query()->when($regionCode, fn ($q) => $q->where('region_code', $regionCode))
+                    ->where('status', CellApiTile::KNOWN_GAP)->sum('gap_cells'),
+                'note' => 'Tiles paged to the end whose unique cells fell short of the count by less than '
+                    .config('opencellid.area_fetch.known_gap_max_percent').'%: the received cells are stored; the tiles are not verified complete.',
             ],
             'cells' => [
                 'discovered' => (int) (clone $runs)->sum('total_rows'),
@@ -84,6 +102,22 @@ class ApiUsageReport
                 'total' => (clone $runs)->count(),
                 'last' => (clone $runs)->latest('id')->first(['id', 'status', 'started_at', 'completed_at', 'api_requests', 'api_credits', 'error_summary'])?->toArray(),
             ],
+        ];
+    }
+
+    /** Count discrepancies by kind: none of these tiles is an exact, independently verified match. */
+    private function discrepancies(?string $regionCode): array
+    {
+        $tiles = fn (string $status) => CellApiTile::query()->when($regionCode, fn ($q) => $q->where('region_code', $regionCode))->where('status', $status);
+        $significant = (float) config('opencellid.area_fetch.known_gap_max_percent');
+
+        return [
+            'tolerance_gap' => ['tiles' => $tiles(CellApiTile::TOLERANCE_GAP)->count(), 'missing_cells' => (int) $tiles(CellApiTile::TOLERANCE_GAP)->sum('gap_cells')],
+            'count_excess' => ['tiles' => $tiles(CellApiTile::COUNT_EXCESS)->count(), 'extra_cells' => (int) $tiles(CellApiTile::COUNT_EXCESS)->sum('excess_cells'),
+                'significant_tiles' => $tiles(CellApiTile::COUNT_EXCESS)->where('excess_percent', '>=', $significant)->count()],
+            'known_gap' => ['tiles' => $tiles(CellApiTile::KNOWN_GAP)->count(), 'missing_cells' => (int) $tiles(CellApiTile::KNOWN_GAP)->sum('gap_cells')],
+            'unverified_tiles' => $tiles(CellApiTile::UNVERIFIED)->count(),
+            'note' => 'Only completed_verified tiles had an independent count that matched exactly. Unverified tiles finished on a short first page without a count.',
         ];
     }
 

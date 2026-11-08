@@ -178,17 +178,13 @@ class CreditLedger
     }
 
     /**
-     * For each dashboard day overlapping the window: what the dashboard showed beyond the local estimate when it was
-     * recorded (requests made outside RailVerse, or estimates that were too low). Counted in full: conservative.
+     * For each dashboard day overlapping the window: the largest excess of dashboard credits over the local estimate
+     * among that day's active entries (requests made outside RailVerse, or estimates that were too low). Counted in
+     * full (conservative) and monotonic: a delayed, lower snapshot never reduces it (CellApiUsageReconciliation).
      */
-    private function unloggedDashboardCredits(CarbonImmutable $start): int
+    public function unloggedDashboardCredits(?CarbonImmutable $start = null): int
     {
-        $extra = 0;
-        foreach (CellApiUsageReconciliation::latestPerDate($start->startOfDay()) as $r) {
-            $extra += max(0, $r->dashboard_credits - $r->local_estimated_credits);
-        }
-
-        return $extra;
+        return array_sum(CellApiUsageReconciliation::excessPerDate(($start ?? $this->windowStart())->startOfDay()));
     }
 
     private function safeParams(array $query): array

@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Domain\CellNetwork\Api\AreaCollector;
 use App\Domain\CellNetwork\Api\StopRun;
 use App\Domain\CellNetwork\Enums\RadioType;
+use App\Domain\CellNetwork\Enums\TileStatus;
 use App\Domain\CellNetwork\Models\CellDatasetImport;
 use App\Domain\CellNetwork\Regions\RegionRegistry;
 use Illuminate\Console\Attributes\Description;
@@ -23,6 +24,7 @@ use InvalidArgumentException;
     {--corridor-km= : Only tiles within this distance of the railway network}
     {--resume : Continue the unfinished run for these settings}
     {--force : Start over: re-query tiles already completed for these settings}
+    {--refresh-gaps : Also fetch tiles marked partial_with_known_gap again}
     {--dry-run : Plan the tiles and estimate credits without any API request}')]
 #[Description('Collect cell locations for a region through the OpenCelliD area API (docs/opencellid-api-acquisition.md)')]
 class OpenCellIdFetchArea extends Command
@@ -57,7 +59,8 @@ class OpenCellIdFetchArea extends Command
         try {
             $this->info(sprintf('%s area fetch for %s%s', $dryRun ? 'Planning' : 'Starting', $region->code, $filters ? ' ('.http_build_query($filters, '', ', ').')' : ''));
             $report = $collector->run($region, $filters, $tileKm, $corridorKm, $maxCredits, (bool) $this->option('resume'),
-                (bool) $this->option('force'), $dryRun, $this->output->isVerbose() ? fn (string $m) => $this->line($m) : null);
+                (bool) $this->option('force'), $dryRun, $this->output->isVerbose() ? fn (string $m) => $this->line($m) : null,
+                (bool) $this->option('refresh-gaps'));
         } catch (StopRun|InvalidArgumentException $e) {
             $this->error($e->getMessage());
 
@@ -74,19 +77,42 @@ class OpenCellIdFetchArea extends Command
             return $report->status === 'refused' ? self::FAILURE : self::SUCCESS;
         }
 
-        $this->table(['', ''], [
-            ['run id', $report->importId],
-            ['status', $report->status],
-            ['tiles planned / newly created', "{$report->tilesPlanned} / {$report->tilesCreated}"],
-            ['tiles processed (completed, split, partial, failed)', "{$report->tilesProcessed} ({$report->tilesCompleted}, {$report->tilesSplit}, {$report->tilesPartial}, {$report->tilesFailed})"],
-            ['credits this invocation', $report->credits],
-            ['requests in run (failed)', "{$report->requests} ({$report->failedRequests})"],
-            ['budget left (rolling 24 h)', $report->budgetRemaining],
-            ['cells returned in run', number_format($report->cellsReturned)],
-            ['inserted / updated / unchanged', "{$report->inserted} / {$report->updated} / {$report->unchanged}"],
-            ['kept (export record has precedence)', $report->keptExport],
-            ['duplicates / rejected / outside region', "{$report->duplicates} / {$report->rejected} / {$report->outOfRegion}"],
+        $this->line("Run #{$report->importId}: {$report->status}. Budget left (rolling 24 h, estimate): ~{$report->budgetRemaining} credits.");
+        $now = $report->invocation();
+        $run = $report->runTotals();
+        $row = fn (string $label, string $key) => [$label, number_format($now[$key]), number_format($run[$key])];
+        $this->table(['', 'This invocation', "Run #{$report->importId} total"], [
+            $row('requests', 'requests'),
+            $row('failed requests', 'failed_requests'),
+            $row('estimated credits', 'credits'),
+            $row('cells returned', 'cells_returned'),
+            $row('inserted', 'inserted'),
+            $row('updated', 'updated'),
+            $row('unchanged', 'unchanged'),
+            $row('kept (export record has precedence)', 'kept_export'),
+            $row('duplicates', 'duplicates'),
+            $row('rejected', 'rejected'),
+            $row('outside region', 'out_of_region'),
         ]);
+        $this->table(['Tiles this invocation', ''], [
+            ['processed', $report->tilesProcessed],
+            ['completed, count verified (exact)', $report->tilesVerified],
+            ['completed, not verified (short first page)', $report->tilesUnverified],
+            ['completed with tolerance gap', "{$report->tilesToleranceGap} ({$report->toleranceGapCells} cells short)"],
+            ['completed with count excess', "{$report->tilesCountExcess} ({$report->countExcessCells} extra cells)"],
+            ['partial with known gap', "{$report->tilesKnownGap} ({$report->knownGapCells} cells short of the counts)"],
+            ['split', $report->tilesSplit],
+            ['partial (smallest size)', $report->tilesPartial],
+            ['failed', $report->tilesFailed],
+            ['queued again by --refresh-gaps', $report->tilesRefreshQueued],
+        ]);
+        $this->table(['Tiles of this grid (all runs)', 'count'], [
+            ...collect($report->tilesByStatus)->map(fn ($n, $status) => [TileStatus::tryFrom($status)?->label() ?? $status, $n])->values()->all(),
+            ['planned root tiles / newly created', "{$report->tilesPlanned} / {$report->tilesCreated}"],
+        ]);
+        if (($report->tilesByStatus['partial_with_known_gap'] ?? 0) > 0) {
+            $this->line('Known-gap tiles are stored but not verified complete; fetch them again with --refresh-gaps.');
+        }
         if ($report->message) {
             $report->status === CellDatasetImport::FAILED ? $this->error($report->message) : $this->warn($report->message);
         }
