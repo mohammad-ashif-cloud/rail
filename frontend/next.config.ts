@@ -9,6 +9,8 @@ const apiOrigin = (() => {
   }
 })();
 
+// In production nginx sends these simple headers itself (infra/nginx/snippets/security-headers.conf) and hides Next's
+// copies; the values must stay identical (checked by backend/tests/Unit/NginxConfigTest.php). The CSP comes only from here.
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
