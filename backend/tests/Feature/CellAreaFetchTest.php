@@ -213,7 +213,7 @@ class CellAreaFetchTest extends TestCase
         $request = CellApiRequest::query()->sole();
         $this->assertArrayNotHasKey('key', $request->params);
         $this->assertSame(3, $request->result_count);
-        $this->assertSame('completed', CellApiTile::query()->sole()->status);
+        $this->assertSame('completed_unverified', CellApiTile::query()->sole()->status);
     }
 
     public function test_filters_are_sent_as_documented_parameters(): void
@@ -230,7 +230,7 @@ class CellAreaFetchTest extends TestCase
         $this->fetch()->assertExitCode(0);
 
         $this->assertCount(1, CellApiRequest::all());
-        $this->assertSame('completed', CellApiTile::query()->sole()->status);
+        $this->assertSame('completed_unverified', CellApiTile::query()->sole()->status);
         $this->assertSame(0, CellLocation::query()->count());
     }
 
@@ -254,7 +254,7 @@ class CellAreaFetchTest extends TestCase
         $this->fetch(['--region' => 'test-two'])->assertExitCode(0);
 
         $tiles = CellApiTile::query()->orderBy('id')->pluck('status')->all();
-        $this->assertSame(['failed', 'completed'], $tiles);
+        $this->assertSame(['failed', 'completed_unverified'], $tiles);
         $this->assertSame(1, CellLocation::query()->count());
         $this->assertSame(3, CellApiRequest::query()->where('outcome', 'invalid_input')->value('app_error_code'));
     }
@@ -284,7 +284,7 @@ class CellAreaFetchTest extends TestCase
         $this->assertSame([['/cell/getInArea', 0], ['/cell/getInAreaSize', null], ['/cell/getInArea', 50], ['/cell/getInArea', 100]], $calls);
         $this->assertSame(120, CellLocation::query()->count());
         $tile = CellApiTile::query()->sole();
-        $this->assertSame([120, 120, 120, 'completed'], [$tile->expected_count, $tile->next_offset, $tile->unique_cells, $tile->status]);
+        $this->assertSame([120, 120, 120, 'completed_verified'], [$tile->expected_count, $tile->next_offset, $tile->unique_cells, $tile->status]);
     }
 
     public function test_a_tile_above_the_paging_limit_is_split_instead_of_paged(): void
@@ -559,7 +559,7 @@ class CellAreaFetchTest extends TestCase
         $this->assertSame(63, $data['estimated_used_last_24h']);
         $this->assertSame(4437, $data['estimated_remaining_budget']);
         $this->assertSame(1, $data['failed_requests_last_24h']);
-        $this->assertSame(['completed' => 1, 'partial' => 0, 'split' => 0, 'pending' => 0, 'failed' => 0], $data['tiles']);
+        $this->assertSame(['completed_verified' => 1, 'completed_unverified' => 0, 'completed_with_tolerance_gap' => 0, 'completed_with_count_excess' => 0, 'partial_with_known_gap' => 0, 'partial' => 0, 'split' => 0, 'pending' => 0, 'failed' => 0, 'legacy_completed' => 0], $data['tiles']);
         $this->assertSame(60, $data['cells']['inserted']);
         $this->assertSame('2026-11-06T10:00:00Z', $data['last_successful_fetch']);
         $this->assertStringContainsString('ESTIMATES', $data['accounting_note']);

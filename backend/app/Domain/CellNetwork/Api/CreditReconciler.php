@@ -31,8 +31,10 @@ class CreditReconciler
     /**
      * @param  array<string, array{requests: int, credits: int}>  $endpoints  keyed by endpoint name or path
      */
-    public function record(CarbonImmutable $date, array $endpoints, ?int $dailyLimit, ?string $note, ?int $userId): CellApiUsageReconciliation
+    public function record(CarbonImmutable $date, array $endpoints, ?int $dailyLimit, ?string $note, ?int $userId,
+        ?int $correctsId = null, ?string $correctionReason = null): CellApiUsageReconciliation
     {
+        $corrected = $correctsId !== null ? $this->correctable($correctsId, $date, $correctionReason) : null;
         if ($date->isAfter(CarbonImmutable::now('UTC')->startOfDay())) {
             throw new InvalidArgumentException('The usage date cannot be in the future.');
         }
@@ -49,7 +51,7 @@ class CreditReconciler
         }
         $local = $this->local($date);
 
-        return CellApiUsageReconciliation::query()->create([
+        $entry = CellApiUsageReconciliation::query()->create([
             'usage_date' => $date->toDateString(),
             'dashboard_requests' => array_sum(array_column($dashboard, 'requests')),
             'dashboard_credits' => array_sum(array_column($dashboard, 'credits')),
@@ -61,7 +63,33 @@ class CreditReconciler
             'note' => $note !== null ? mb_substr($note, 0, 500) : null,
             'recorded_by' => $userId,
             'recorded_at' => CarbonImmutable::now(),
+            'corrects_id' => $corrected?->id,
+            'correction_reason' => $corrected ? mb_substr(trim((string) $correctionReason), 0, 500) : null,
         ]);
+        // The replaced entry is kept, marked as superseded, so the history shows what was corrected and why.
+        $corrected?->update(['superseded_by' => $entry->id]);
+
+        return $entry;
+    }
+
+    /**
+     * An entry may only be replaced explicitly: same day, not already replaced, with a reason. This is the only way an
+     * established dashboard excess can go down.
+     */
+    private function correctable(int $id, CarbonImmutable $date, ?string $reason): CellApiUsageReconciliation
+    {
+        $entry = CellApiUsageReconciliation::query()->find($id) ?? throw new InvalidArgumentException("No dashboard entry #{$id}.");
+        if ($entry->usage_date->toDateString() !== $date->toDateString()) {
+            throw new InvalidArgumentException("Entry #{$id} is for {$entry->usage_date->toDateString()}, not {$date->toDateString()}.");
+        }
+        if ($entry->superseded_by !== null) {
+            throw new InvalidArgumentException("Entry #{$id} was already corrected by #{$entry->superseded_by}.");
+        }
+        if (mb_strlen(trim((string) $reason)) < 5) {
+            throw new InvalidArgumentException('A correction needs a reason (at least 5 characters).');
+        }
+
+        return $entry;
     }
 
     /**
