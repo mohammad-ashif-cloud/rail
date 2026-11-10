@@ -13,7 +13,8 @@ import { fileURLToPath } from 'node:url';
  * Debug targets talking to the backend on the development PC (plain HTTP is allowed for these hosts in debug builds
  * only, see android/app/src/debug/res/xml/network_security_config.xml).
  *   emulator: the PC is 10.0.2.2 from the Android emulator
- *   device:   a phone over USB with `adb reverse tcp:8080 tcp:8080` (done by `.\rv.cmd android-install device`)
+ *   device:   a phone over USB with `adb reverse tcp:8080 tcp:8080`
+ * (The native Android project and its build commands were removed, see docs/android-app.md.)
  */
 const DEV_TARGETS: Record<string, { api: string; site: string }> = {
   emulator: { api: 'http://10.0.2.2:8080/api/v1', site: 'http://10.0.2.2:3000' },

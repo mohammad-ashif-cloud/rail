@@ -5,7 +5,8 @@ import { isNativeApp } from './platform';
 
 /**
  * Mobile network cells the phone sees (Android app only: browsers and iOS do not expose them). Native side:
- * mobile/android/app/src/main/java/com/railverse/app/CellInfoPlugin.java.
+ * CellInfoPlugin.java in the Android project, whose build setup was removed (docs/android-app.md); without it
+ * `scanCells()` returns no cells.
  */
 
 export type Cell = { radio: 'gsm' | 'wcdma' | 'lte' | 'nr'; mcc: number; mnc: number; area: number; cid: number; registered: boolean };
