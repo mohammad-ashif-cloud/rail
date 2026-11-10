@@ -124,7 +124,16 @@ server {
         include /etc/nginx/snippets/proxy-to-next.conf;
     }
 
-    # Laravel API
+    # Next.js same-origin proxy for the public API used by the website (src/app/api/data). The browser never calls
+    # Laravel directly; Next.js forwards allow-listed paths to the internal listener with the visitor IP.
+    location /api/data/ {
+        limit_req zone=api burst=40 nodelay;
+        set $next_upstream http://frontend:3000;
+        proxy_pass $next_upstream;
+        include /etc/nginx/snippets/proxy-to-next.conf;
+    }
+
+    # Laravel API (Android app and other direct clients)
     location /api/ {
         limit_req zone=api burst=40 nodelay;
         try_files $uri /index.php?$query_string;

@@ -1,14 +1,6 @@
 import type { NextConfig } from 'next';
 import { mapOrigins } from './src/lib/map/config';
 
-const apiOrigin = (() => {
-  try {
-    return new URL(process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8080/api/v1').origin;
-  } catch {
-    return 'http://localhost:8080';
-  }
-})();
-
 // In production nginx sends these simple headers itself (infra/nginx/snippets/security-headers.conf) and hides Next's
 // copies; the values must stay identical (checked by backend/tests/Unit/NginxConfigTest.php). The CSP comes only from here.
 const securityHeaders = [
@@ -25,8 +17,9 @@ const securityHeaders = [
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob:",
       "font-src 'self'",
-      // Basemap tiles and glyphs (OpenFreeMap by default, see src/lib/map/config.ts).
-      `connect-src 'self' ${apiOrigin} ${mapOrigins().join(' ')}`.trim(),
+      // API calls go through the same-origin proxy (src/app/api/data); basemap tiles and glyphs come from
+      // OpenFreeMap by default (src/lib/map/config.ts).
+      `connect-src 'self' ${mapOrigins().join(' ')}`.trim(),
       "worker-src 'self' blob:",
       "frame-ancestors 'none'",
       "base-uri 'self'",

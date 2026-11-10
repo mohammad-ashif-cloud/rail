@@ -40,7 +40,7 @@ export default defineConfig(({ mode }) => {
     },
     // Shared modules read Next.js-style variables; these are their values inside the app.
     define: {
-      'process.env.NEXT_PUBLIC_API_BASE_URL': JSON.stringify(apiBase),
+      'process.env.RAILVERSE_BROWSER_API_BASE': JSON.stringify(apiBase),
       'process.env.API_INTERNAL_URL': JSON.stringify(apiBase),
       'process.env.NEXT_PUBLIC_SITE_URL': JSON.stringify(siteUrl),
       'process.env.NEXT_PUBLIC_ENABLE_SW': JSON.stringify('false'),

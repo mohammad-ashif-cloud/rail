@@ -4,7 +4,7 @@ import axios, { AxiosError } from 'axios';
 import { publicApiBase } from '@/lib/config';
 import { ApiError } from './errors';
 
-/** Browser client for public, unauthenticated API calls. */
+/** Browser client for public, unauthenticated API calls (same-origin proxy on the website, see config.ts). */
 export const api = axios.create({
   baseURL: publicApiBase,
   timeout: 15000,

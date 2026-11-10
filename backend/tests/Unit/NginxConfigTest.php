@@ -86,6 +86,7 @@ class NginxConfigTest extends TestCase
         $https = $this->servers()['443'];
 
         $this->assertMatchesRegularExpression('#location /api/session/ \{\s+limit_req zone=api#', $https);
+        $this->assertMatchesRegularExpression('#location /api/data/ \{\s+limit_req zone=api#', $https);
         $this->assertMatchesRegularExpression('#location /api/ \{\s+limit_req zone=api#', $https);
         $this->assertMatchesRegularExpression('#location / \{\s+limit_req zone=pages#', $https);
     }
