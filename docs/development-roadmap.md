@@ -140,7 +140,7 @@ estimate, never `expected_arrival`. Without a fix, the timetable fallback is lab
   - [x] Capacitor 8 app in `frontend/mobile/` (bundled On-board screens, not `server.url`: see docs/android-app.md)
   - [x] Background GPS via a foreground location service; alarm notifications on a high-importance channel
   - [x] "Add a journey" in the app; native HTTP; debug-only cleartext to the development PC; icons
-  - [x] `.\rv.cmd android-apk` / `android-install` (portable JDK 21 at `D:\jdk21`); build setup removed 2026-11-10, see docs/android-app.md
+  - [x] `.\rv.cmd android-apk` / `android-install` (regenerated 2026-11-10: JDK 25 from Android Studio, Gradle 9.9, AGP 9.5)
   - [x] Emulator test (2026-11-05): background GPS, screen-off alarm, offline cold start; see docs/android-app.md
   - [x] On-board station list: optional "stations passed without stopping" toggle and "Passing X (no stop)"
   - [ ] Real phone test (long journey, battery optimisation on Xiaomi/Samsung/Oppo/Vivo)

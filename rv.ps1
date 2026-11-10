@@ -20,6 +20,9 @@ $Backend = Join-Path $Root 'backend'
 $Frontend = Join-Path $Root 'frontend'
 $ComposeFile = Join-Path $Infra 'docker-compose.yml'
 $ComposeEnv = Join-Path $Infra '.env'
+$Android = Join-Path $Frontend 'mobile\android'
+# JDK for the Android build: the one bundled with Android Studio (JDK 25). Override with RAILVERSE_JAVA_HOME.
+$JavaHome = if ($env:RAILVERSE_JAVA_HOME) { $env:RAILVERSE_JAVA_HOME } else { 'C:\Program Files\Android\Android Studio\jbr' }
 
 function Write-Step([string]$Message) { Write-Host "==> $Message" -ForegroundColor Cyan }
 
@@ -32,6 +35,22 @@ function Invoke-Compose {
 
 function Invoke-Artisan {
     Invoke-Compose exec -T app php artisan @args
+}
+
+# Builds the app's web bundle (emulator, device or release API), copies it into the Android project and runs Gradle.
+function Invoke-AndroidBuild([string]$Mode, [string]$GradleTask) {
+    if ($Mode -notin @('emulator', 'device')) { throw "Unknown target '$Mode' (use emulator or device)" }
+    if (-not (Test-Path (Join-Path $JavaHome 'bin\java.exe'))) { throw "JDK not found at $JavaHome (set RAILVERSE_JAVA_HOME)" }
+    $env:JAVA_HOME = $JavaHome
+    if (-not $env:ANDROID_HOME) { $env:ANDROID_HOME = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
+    Push-Location $Frontend
+    try {
+        npm run "mobile:build:$Mode"
+        if ($LASTEXITCODE -ne 0) { throw 'app bundle build failed' }
+        npx cap sync android; if ($LASTEXITCODE -ne 0) { throw 'cap sync failed' }
+    } finally { Pop-Location }
+    Push-Location $Android
+    try { & .\gradlew.bat $GradleTask --console=plain; if ($LASTEXITCODE -ne 0) { throw "gradle $GradleTask failed" } } finally { Pop-Location }
 }
 
 function New-Secret([int]$Length = 32) {
@@ -125,6 +144,23 @@ switch ($Command) {
     }
     'frontend' { Push-Location $Frontend; try { npm run dev } finally { Pop-Location } }
     'build-frontend' { Push-Location $Frontend; try { npm run build } finally { Pop-Location } }
+    'android-apk' {
+        # Debug APK talking to this PC's backend: emulator (10.0.2.2:8080, default) or device (USB, adb reverse).
+        $target = if ($Rest.Count -gt 0) { $Rest[0] } else { 'emulator' }
+        Invoke-AndroidBuild $target 'assembleDebug'
+        Write-Host "APK: $Android\app\build\outputs\apk\debug\app-debug.apk"
+    }
+    'android-install' {
+        $target = if ($Rest.Count -gt 0) { $Rest[0] } else { 'emulator' }
+        $adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
+        if ($env:ANDROID_HOME) { $adb = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe' }
+        $devices = @(& $adb devices | Select-Object -Skip 1 | Where-Object { $_ -match '\tdevice$' })
+        if ($devices.Count -ne 1) { throw "Connect exactly one emulator or phone (adb devices shows $($devices.Count))." }
+        # On a phone, localhost:8080 is forwarded to this PC's backend over USB.
+        if ($target -eq 'device') { & $adb reverse tcp:8080 tcp:8080 | Out-Null }
+        Invoke-AndroidBuild $target 'installDebug'
+        & $adb shell monkey -p com.railverse.app -c android.intent.category.LAUNCHER 1 | Out-Null
+    }
     default {
         Write-Host @'
 RailVerse 3D helper  (usage: .\rv.cmd <command>)
@@ -147,6 +183,8 @@ RailVerse 3D helper  (usage: .\rv.cmd <command>)
   test-frontend   Run ESLint, TypeScript check and Vitest
   frontend        Start the Next.js dev server (native Windows)
   build-frontend  Production build of the frontend
+  android-apk [emulator|device]      Debug APK of the Android app (JDK from Android Studio, see docs/android-app.md)
+  android-install [emulator|device]  Build, install and open the debug app (device = phone over USB)
 '@
     }
 }

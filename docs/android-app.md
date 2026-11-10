@@ -34,15 +34,36 @@ frontend/
   src/lib/native/              platform bridges (GPS, alarm notification, cell scan); browser fallbacks included
 ```
 
-## Build setup removed (2026-11-10)
+## Build setup (regenerated 2026-11-10)
 
-The Android build setup has been removed from the repository: the native project (`frontend/mobile/android/`,
-including the `CellInfo` plugin, manifest, network security config and launcher icons), `capacitor.config.ts`, the
-`@capacitor/android` and `@capacitor/cli` packages, the `mobile:sync` script and the `.\rv.cmd android-apk` /
-`android-install` commands (JDK 21 at `D:\jdk21`). The app code above is kept, and the web bundle still builds with
-`npm run mobile:build[:emulator|:device]`. To bring the app back, restore those files from git history (the last
-commit that has them is the parent of the commit that removed them) or regenerate the project with
-`npx cap add android` and re-apply the customisations.
+The native project was regenerated with `npx cap add android` (Capacitor 8.6) and upgraded past the Capacitor
+template's defaults:
+
+| Tool | Version | Note |
+|---|---|---|
+| JDK | 25 (Android Studio's bundled `jbr`) | no separate JDK install; override with `RAILVERSE_JAVA_HOME` |
+| Gradle wrapper | 9.9.0 | the template's 8.14.3 cannot run on Java 25 |
+| Android Gradle Plugin | 9.5.1 | the template ships 8.13 |
+| compileSdk / targetSdk | 37 / 36 | targetSdk 37 opts into Android 17 behaviour changes: test before raising it |
+| JDK 21 toolchain | auto-downloaded to `~/.gradle/jdks` | `@capacitor/local-notifications` pins `jvmToolchain(21)`; the foojay resolver in `settings.gradle` provisions it |
+
+`@capacitor-community/background-geolocation` 1.3.1 was written for AGP 8.0: `scripts/patch-android-plugins.mjs`
+(run by `npm run mobile:sync`) rewrites the ProGuard line AGP 9 rejects. Drop the patch when the plugin is updated.
+
+App-specific files re-applied on top of the template: `AndroidManifest.xml` (network security config,
+`SCHEDULE_EXACT_ALARM` removed), `MainActivity` + `CellInfoPlugin`, the debug/release network security configs,
+launcher and notification icons, and the background-geolocation notification strings.
+
+Requirements: Android Studio (SDK platform 37, build tools; the first Gradle run downloads the rest).
+
+```powershell
+.\rv.cmd android-apk                # debug APK against the emulator backend (10.0.2.2:8080)
+.\rv.cmd android-install device     # build, install and open on a USB phone (adb reverse tcp:8080)
+```
+
+Manually: `npm run mobile:build:emulator; npm run mobile:sync` in `frontend/`, then `gradlew assembleDebug` in
+`frontend/mobile/android` with `JAVA_HOME` set to `C:\Program Files\Android\Android Studio\jbr`, or open the folder
+in Android Studio (`npx cap open android`).
 
 ## Verified on the emulator (2026-11-05, Android 14, train 12488)
 
@@ -57,6 +78,19 @@ commit that has them is the parent of the commit that removed them) or regenerat
   as connected in airplane mode, so the Online/Offline chip stays "Online" there (the WebView follows Android's
   connectivity state; a real phone in airplane mode reports offline).
 - Debug builds log every plugin result to logcat (`Capacitor/Console`); release builds do not.
+
+## Verified on the emulator (2026-11-10, Android 17, large phone 1344x2992, regenerated build)
+
+- Same flow as below with train 12488: add a journey, GPS at Mitawali ("Next halt Tundla Jn 10.5 km", "Passing
+  Mitawali MTI (no stop)"), destination alarm with the screen off ("Approaching Tundla Jn", 4.7 km, importance 5).
+- Background GPS: with the app in the background (Settings in front) and with the screen off, fixes kept arriving
+  (about one per second) and the position advanced along the line; on return the app showed the new position.
+- "Track with my GPS" now asks for the notification permission first (Android 13+): without it the "following your
+  journey" notification of the location service was hidden when tracking started before an alarm was set.
+- The status bar uses light icons (`SystemBars.style: 'DARK'`) and an opaque strip covers the transparent bar, so
+  scrolled content no longer shows under the clock.
+- Re-launching the app while `installDebug` replaces the APK can leave it on the splash screen; force-stop and
+  open it again.
 
 ## Before publishing
 
