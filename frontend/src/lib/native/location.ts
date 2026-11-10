@@ -3,6 +3,7 @@
 import { registerPlugin } from '@capacitor/core';
 import type { BackgroundGeolocationPlugin } from '@capacitor-community/background-geolocation';
 import type { Fix } from '@/lib/onboard/route';
+import { requestNotificationPermission } from './notify';
 import { isNativeApp } from './platform';
 
 /**
@@ -17,6 +18,8 @@ const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>('Backg
 
 export async function watchLocation(onFix: (fix: Fix) => void, onError: (error: LocationError) => void): Promise<() => void> {
   if (isNativeApp()) {
+    // First, so the tracking notification is visible from the start (Android 13+ hides it without the permission).
+    await requestNotificationPermission();
     const id = await BackgroundGeolocation.addWatcher(
       {
         backgroundTitle: 'RailVerse is following your journey',

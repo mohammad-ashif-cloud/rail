@@ -23,10 +23,21 @@ function ensureChannel(): Promise<void> {
   return channelReady;
 }
 
+/**
+ * Native only: asks for Android's notification permission (13+). Without it the GPS service's "following your
+ * journey" notification is hidden, so this is also asked when tracking starts, not only when the alarm is set.
+ * A refusal is not an error: tracking still runs.
+ */
+export async function requestNotificationPermission(): Promise<void> {
+  if (!isNativeApp()) return;
+  const { display } = await LocalNotifications.checkPermissions().catch(() => ({ display: 'denied' as const }));
+  if (display !== 'granted') await LocalNotifications.requestPermissions().catch(() => undefined);
+}
+
 /** Asks for notification permission (call from a user action, e.g. when the alarm is set). */
 export async function requestAlarmPermission(): Promise<void> {
   if (isNativeApp()) {
-    await LocalNotifications.requestPermissions().catch(() => undefined);
+    await requestNotificationPermission();
     await ensureChannel();
   } else if ('Notification' in window && Notification.permission === 'default') {
     await Notification.requestPermission().catch(() => undefined);
