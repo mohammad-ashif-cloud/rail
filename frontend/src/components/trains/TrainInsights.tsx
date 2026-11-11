@@ -10,6 +10,7 @@ import { addDays, formatJourneyDate } from '@/lib/journey/dates';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { ProviderNote } from '@/components/ui/ProviderNote';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { CardTitle, useCardCollapse } from '@/components/ui/CollapsibleCard';
 
 /** Common reservation classes, used when the provider lists none for this train. */
 const FALLBACK_CLASSES = ['SL', '3A', '2A', '1A', 'CC', '2S', '3E', 'EC'];
@@ -28,12 +29,13 @@ export function PunctualityCard({ state }: { state: ProviderState<Punctuality> }
   const data = providerData(state);
   const [open, setOpen] = useState(false);
   const s = data?.summary;
+  const card = useCardCollapse(false);
 
   return (
-    <section className="rv-card" aria-label="Punctuality">
-      <h2 className="h5 mb-3 d-flex align-items-center gap-2">
+    <section className="rv-card" aria-label="Punctuality" {...card.cardProps}>
+      <CardTitle open={card.open} onToggle={card.toggle} head className="h5 mb-3">
         <Clock4 size={17} aria-hidden /> Punctuality
-      </h2>
+      </CardTitle>
       {state.state === 'loading' && <Skeleton height={60} />}
       {s && (
         <>
@@ -98,13 +100,14 @@ export function CoachCard({ trainNumber, stops }: { trainNumber: string; stops: 
   const [station, setStation] = useState('');
   const state = useProvider<CoachFormation>(`/trains/${trainNumber}/coaches`, station ? { station } : undefined);
   const data = providerData(state);
+  const card = useCardCollapse(false);
 
   return (
-    <section className="rv-card" aria-label="Coach position">
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h2 className="h5 mb-0 d-flex align-items-center gap-2">
+    <section className="rv-card" aria-label="Coach position" {...card.cardProps}>
+      <div className="rv-card-head d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <CardTitle open={card.open} onToggle={card.toggle}>
           <TrainTrack size={17} aria-hidden /> Coach position
-        </h2>
+        </CardTitle>
         <label className="d-flex align-items-center gap-2 small text-muted-rv">
           At station
           <select className="form-select form-select-sm" value={station} onChange={(e) => setStation(e.target.value)} style={{ maxWidth: 220 }}>
@@ -169,16 +172,18 @@ export function TravelTools({ trainNumber, stops, schedule, today }: { trainNumb
   const seats = useProvider<SeatAvailability>(query?.kind === 'seats' ? `/trains/${trainNumber}/seats` : null, params);
   const fare = useProvider<FareQuote>(query?.kind === 'fare' ? `/trains/${trainNumber}/fare` : null, params);
 
+  const card = useCardCollapse(false);
+
   const submit = (kind: ToolQuery['kind']) => (e?: FormEvent) => {
     e?.preventDefault();
     if (valid) setQuery({ kind, from, to: toCode, date, class: chosenClass, quota });
   };
 
   return (
-    <section className="rv-card" aria-label="Seat availability and fare">
-      <h2 className="h5 mb-3 d-flex align-items-center gap-2">
+    <section className="rv-card" aria-label="Seat availability and fare" {...card.cardProps}>
+      <CardTitle open={card.open} onToggle={card.toggle} head className="h5 mb-3">
         <Armchair size={17} aria-hidden /> Seats & fare
-      </h2>
+      </CardTitle>
       <form className="row g-2 align-items-end" onSubmit={submit('seats')}>
         <div className="col-6 col-md-3">
           <label className="form-label small text-muted-rv" htmlFor="tool-from">

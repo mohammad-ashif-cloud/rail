@@ -1777,3 +1777,93 @@ a.rv-card-link:hover {
 .rv-cell-warning { color: var(--rv-estimated); background: rgba(251, 191, 36, 0.08); border: 1px solid rgba(251, 191, 36, 0.25); border-radius: var(--rv-radius-sm); padding: 6px 8px; }
 .rv-chip[data-source='area_api'],
 .rv-chip[data-source='cell_api'] { color: var(--rv-estimated); }
+
+/* Collapsible cards (components/ui/CollapsibleCard.tsx): phones only; larger screens always show the whole card. */
+.rv-card-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.rv-card-chevron { display: none; flex: none; color: var(--rv-text-faint); transition: transform 0.15s ease; }
+@media (max-width: 767.98px) {
+  .rv-card-chevron { display: inline-block; }
+  .rv-card-toggle:focus-visible { outline: 2px solid var(--rv-accent); outline-offset: 3px; border-radius: 4px; }
+  .rv-card[data-collapsed='true'] .rv-card-chevron { transform: rotate(-90deg); }
+  .rv-card[data-collapsed='true'] > :not(.rv-card-head) { display: none !important; }
+  .rv-card[data-collapsed='true'] > .rv-card-head { margin-bottom: 0 !important; }
+}
+@media (min-width: 768px) {
+  .rv-card-toggle { pointer-events: none; cursor: default; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rv-card-chevron { transition: none; }
+}
+
+/* Train page stations on phones: the On-board halt list (JourneyTimeline). */
+.rv-halts > li { border-bottom: 1px solid var(--rv-border); }
+.rv-halts > li:last-child { border-bottom: 0; }
+.rv-halts-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.55rem 0.25rem;
+  border: 0;
+  border-radius: var(--rv-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.rv-halts-row:focus-visible { outline: 2px solid var(--rv-accent); outline-offset: 1px; }
+.rv-halts > li[data-selected='true'] .rv-halts-row { background: var(--rv-accent-soft); }
+.rv-halts-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--rv-border-strong);
+  color: var(--rv-bg);
+}
+.rv-halts-time { display: flex; flex-direction: column; align-items: flex-end; flex: none; color: var(--rv-text-muted); }
+.rv-halts > li[data-display='passed'] .rv-halts-row { color: var(--rv-text-muted); }
+.rv-halts > li[data-display='passed'] .rv-halts-dot { background: var(--rv-reported); border-color: var(--rv-reported); }
+.rv-halts > li[data-display='current'] .rv-halts-row { color: var(--rv-estimated); font-weight: 600; }
+.rv-halts > li[data-display='current'] .rv-halts-dot { background: var(--rv-estimated); border-color: var(--rv-estimated); box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.2); }
+.rv-halts > li[data-display='due-passed'] .rv-halts-dot { border-style: dashed; border-color: var(--rv-scheduled); }
+.rv-halts > li[data-display='due-current'] .rv-halts-dot { border-style: dashed; border-color: var(--rv-scheduled); background: rgba(167, 139, 250, 0.35); }
+.rv-halts > li[data-pass] { border-bottom-style: dashed; }
+.rv-halts > li[data-pass] .rv-halts-row { padding: 0.35rem 0.25rem 0.35rem 1.1rem; font-size: 0.92em; }
+.rv-halts > li[data-pass] .rv-halts-dot { width: 8px; height: 8px; border-width: 1px; }
+.rv-halts > li[data-pass][data-display='passed'] .rv-halts-dot { background: var(--rv-reported); }
+.rv-halts > li .rv-journey-extra { padding: 0 0.25rem 0.5rem 1.6rem; }
+.rv-halts > li .rv-journey-extra:empty { display: none; }
+.rv-halts-group > button {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0.3rem 0.25rem 0.4rem 1.6rem;
+  border: 0;
+  background: none;
+  color: var(--rv-text-faint);
+  font-size: 0.85rem;
+  text-align: left;
+}
+.rv-halts-group > button:focus-visible { outline: 2px solid var(--rv-accent); outline-offset: -2px; border-radius: 4px; }
+.rv-halts-day {
+  padding: 0.6rem 0 0.3rem;
+  color: var(--rv-text-faint);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

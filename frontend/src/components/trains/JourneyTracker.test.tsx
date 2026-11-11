@@ -12,7 +12,8 @@ vi.mock('@/lib/api/client', () => ({ api: { get } }));
 const push = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 const mobile = vi.hoisted(() => ({ value: true }));
-vi.mock('@/lib/device', () => ({ useIsMobileDevice: () => mobile.value }));
+const phone = vi.hoisted(() => ({ value: false }));
+vi.mock('@/lib/device', () => ({ useIsMobileDevice: () => mobile.value, useIsPhoneWidth: () => phone.value }));
 const savePack = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/onboard/store', () => ({ savePack }));
 
@@ -69,6 +70,7 @@ beforeEach(() => {
   savePack.mockResolvedValue(undefined);
   localStorage.clear();
   mobile.value = true;
+  phone.value = false;
 });
 
 afterEach(() => {
@@ -413,5 +415,56 @@ describe('JourneyTracker', () => {
     await waitFor(() => expect(screen.getByRole('region', { name: 'Punctuality' })).toHaveTextContent('Average arrival delay'));
     expect(screen.queryByTitle(/Expected|Usual/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Arrival at/)).not.toBeInTheDocument();
+  });
+});
+
+describe('JourneyTracker on a phone-width screen', () => {
+  beforeEach(() => {
+    phone.value = true;
+  });
+
+  const halt = (code: string) => screen.getByText(`Test Station ${code}`, { selector: '.rv-halts-row span span' }).closest('li')!;
+
+  it('lists halts like On-board, with the stations passed without stopping collapsed under each halt', async () => {
+    render(<JourneyTracker trainNumber="90001" stops={TEST_STOPS} />);
+    await answer(0, reportedStatus('2026-11-02'));
+    expect(halt('TAAA')).toHaveAttribute('data-display', 'passed');
+    expect(halt('TBBB')).toHaveAttribute('data-display', 'current');
+    expect(screen.queryByText('Test Station TPAS', { selector: '.rv-halts-row span span' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /pass-through points/ })).not.toBeInTheDocument();
+
+    const group = screen.getByRole('button', { name: '1 station without stop' });
+    expect(group).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(group);
+    expect(group).toHaveAttribute('aria-expanded', 'true');
+    expect(halt('TPAS')).toHaveAttribute('data-pass', 'true');
+    expect(halt('TPAS')).toHaveTextContent('passes, no stop');
+
+    // The last reported station keeps its card; the halt row selects the station on the map.
+    expect(within(halt('TBBB')).getByText('Last reported station')).toBeInTheDocument();
+    fireEvent.click(within(halt('TCCC')).getByRole('button', { name: /Test Station TCCC/ }));
+    expect(screen.getByTestId('map')).toHaveAttribute('data-selected', '4');
+  });
+
+  it('opens the group holding a pass-through point selected on the map', async () => {
+    render(<JourneyTracker trainNumber="90001" stops={TEST_STOPS} />);
+    await answer(0, liveStatus());
+    fireEvent.click(screen.getByRole('button', { name: 'map TPAS' }));
+    expect(screen.getByRole('button', { name: '1 station without stop' })).toHaveAttribute('aria-expanded', 'true');
+    expect(halt('TPAS')).toHaveAttribute('data-selected', 'true');
+  });
+
+  it('collapses cards from their title; secondary cards start collapsed', async () => {
+    render(<JourneyTracker trainNumber="90001" stops={TEST_STOPS} />);
+    await answer(0, liveStatus());
+    const stations = screen.getByRole('region', { name: 'Station timeline' });
+    expect(stations).toHaveAttribute('data-collapsed', 'false');
+    expect(screen.getByRole('region', { name: 'Nearby trains on this route' })).toHaveAttribute('data-collapsed', 'true');
+
+    const title = within(stations).getByRole('button', { name: 'Stations' });
+    expect(title).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(title);
+    expect(title).toHaveAttribute('aria-expanded', 'false');
+    expect(stations).toHaveAttribute('data-collapsed', 'true');
   });
 });

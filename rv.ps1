@@ -154,12 +154,21 @@ switch ($Command) {
         $target = if ($Rest.Count -gt 0) { $Rest[0] } else { 'emulator' }
         $adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
         if ($env:ANDROID_HOME) { $adb = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe' }
-        $devices = @(& $adb devices | Select-Object -Skip 1 | Where-Object { $_ -match '\tdevice$' })
-        if ($devices.Count -ne 1) { throw "Connect exactly one emulator or phone (adb devices shows $($devices.Count))." }
-        # On a phone, localhost:8080 is forwarded to this PC's backend over USB.
-        if ($target -eq 'device') { & $adb reverse tcp:8080 tcp:8080 | Out-Null }
+        # The target picks the device: 'device' = a USB phone, 'emulator' = a running emulator (both may be attached).
+        $serials = @(& $adb devices | Select-Object -Skip 1 | Where-Object { $_ -match '\tdevice$' } | ForEach-Object { ($_ -split '\t')[0] })
+        $matching = @($serials | Where-Object { ($_ -like 'emulator-*') -eq ($target -eq 'emulator') })
+        $kind = if ($target -eq 'emulator') { 'emulator' } else { 'USB phone' }
+        if ($matching.Count -eq 0) { throw "No $kind found (adb devices: $($serials -join ', '))." }
+        if ($matching.Count -gt 1) { throw "More than one $kind attached ($($matching -join ', ')); disconnect the others." }
+        $serial = $matching[0]
+        # Gradle's installDebug installs on ANDROID_SERIAL only.
+        $env:ANDROID_SERIAL = $serial
+        # On a phone, localhost:8080 (backend) and localhost:3000 (website, opened by the tab bar) are forwarded to
+        # this PC over USB.
+        if ($target -eq 'device') { & $adb -s $serial reverse tcp:8080 tcp:8080 | Out-Null; & $adb -s $serial reverse tcp:3000 tcp:3000 | Out-Null }
+        Write-Host "Installing on $serial ($kind)"
         Invoke-AndroidBuild $target 'installDebug'
-        & $adb shell monkey -p com.railverse.app -c android.intent.category.LAUNCHER 1 | Out-Null
+        & $adb -s $serial shell monkey -p com.railverse.app -c android.intent.category.LAUNCHER 1 | Out-Null
     }
     default {
         Write-Host @'

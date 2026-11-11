@@ -1,7 +1,9 @@
 # Android app (Capacitor)
 
 The Android app is the **On-board** part of RailVerse in a native shell: saved journeys, GPS tracking that keeps
-running with the screen off, and the destination alarm. The rest of the site stays on the web (the app links to it).
+running with the screen off, and the destination alarm. The app opens on a Home screen (trains between stations, a
+train, a station's departure board, recent searches); a bottom tab bar (Home, Radar, PNR, On-board) switches screens,
+and search results, Radar and PNR open the website inside the app (see "Website tabs" below).
 
 ## Why the screens are bundled, not loaded from the site
 
@@ -22,6 +24,37 @@ IndexedDB, alarm). Platform differences live in `lib/native/`:
 
 Data rules are the same as on the website: the phone's position is labelled "Your phone's GPS", estimates are
 labelled, and the timetable fallback is labelled as timetable.
+
+## Home screen
+
+`mobile/src/Home.tsx`, bundled like On-board. From/To stations (with swap) open `/routes?from=…&to=…`; the train
+field opens `/trains/<number>` (or `/trains?q=…`); the departure board field opens `/stations/<code>` (or
+`/stations?q=…`). Suggestions come from the API (`/stations/search`, `/trains/search`) and need a connection. Recent
+searches are kept in this phone's `localStorage` only (`mobile/src/recent.ts`, at most 8). Home and On-board stay
+mounted when switching tabs, so GPS tracking is never interrupted.
+
+On phones the website's train page uses the On-board look: the Stations card lists halts, each with a collapsible
+"N stations without stop" group (the group holding the last reported point or the station selected on the map opens
+by itself), and the section cards collapse from their title (Journey status, Route and Stations start open; the others
+start collapsed). Larger screens keep the full timetable and always-open cards.
+
+## Website tabs (in-app browser)
+
+Search results and the Radar and PNR tabs open the live website with `@capacitor/inappbrowser` (`openInWebView`): a
+full-screen WebView over the app with an "App" button and back/forward arrows. The bundled On-board screen keeps running
+underneath, so GPS tracking is not interrupted. The website needs a connection; offline, the tabs say so instead.
+
+- The in-app browser has its own storage (separate process, `isIsolated`), so journeys saved on the website are not
+  the app's journeys.
+- Handoff: the browser's user agent ends in `RailVerseApp` (`APP_BROWSER_UA_TOKEN`, `src/lib/native/platform.ts`).
+  On that user agent the site loads `/onboard` links as full pages (`components/layout/AppHandoff.tsx`, and "Switch
+  to GPS" in `OnboardPrompt`); the app only sees full page loads (`browserPageNavigationCompleted`). It then closes the
+  browser, downloads the journey from the `#<train>:<date>` link into its own storage if needed and opens it, starting
+  GPS when the link has `?start=gps` (`mobile/src/MobileApp.tsx`, `mobile/src/openSite.ts`).
+- Development: `next.config.ts` allows `10.0.2.2` in `allowedDevOrigins`, otherwise `next dev` refuses the emulator's
+  hot-reload socket and the pages never hydrate (menus and buttons do nothing). `android-install device` forwards
+  port 3000 as well as 8080.
+- `@capacitor/inappbrowser` needs Android 8.0: `minSdkVersion` is 26.
 
 ## Layout
 
@@ -91,6 +124,13 @@ in Android Studio (`npx cap open android`).
   scrolled content no longer shows under the clock.
 - Re-launching the app while `installDebug` replaces the APK can leave it on the splash screen; force-stop and
   open it again.
+
+## Verified on the emulator (2026-11-11, Android 17, website tabs)
+
+- Tab bar on the On-board screen; Trains opens `/trains` in the in-app browser (site hydrated, menu works).
+- Site menu → On-board closes the browser and shows the app's On-board screen.
+- A `/onboard#12488:2026-11-11` link downloads that journey into the app and opens it (timetable position labelled
+  "Timetable").
 
 ## Before publishing
 

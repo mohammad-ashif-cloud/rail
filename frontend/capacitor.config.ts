@@ -1,7 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 /**
- * Android app (Capacitor). The web part is the bundle in mobile/ (On-board screens), not the Next.js site.
+ * Android app (Capacitor). The web part is the bundle in mobile/ (On-board screens); the website's other sections open
+ * in the in-app browser from the tab bar.
  * Build: docs/android-app.md.
  */
 const config: CapacitorConfig = {

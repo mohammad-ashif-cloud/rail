@@ -33,6 +33,9 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   output: 'standalone',
   poweredByHeader: false,
+  // Development only: the Android emulator reaches `next dev` as 10.0.2.2 (the app's website tabs, docs/android-app.md).
+  // Without this the dev server refuses its hot-reload socket and the pages never hydrate. No effect on production.
+  allowedDevOrigins: ['10.0.2.2'],
   reactStrictMode: true,
   async headers() {
     return [
