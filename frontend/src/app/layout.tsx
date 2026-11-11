@@ -8,6 +8,7 @@ import './globals.css';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { ServiceWorkerRegister } from '@/components/pwa/ServiceWorkerRegister';
+import { AppHandoff } from '@/components/layout/AppHandoff';
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from '@/lib/config';
 
 export const metadata: Metadata = {
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <main id="main">{children}</main>
         <SiteFooter />
         <ServiceWorkerRegister />
+        <AppHandoff />
       </body>
     </html>
   );

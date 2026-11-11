@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { LocateFixed, Signal, TrainFront, X } from 'lucide-react';
 import type { LiveStatus, TrainStop } from '@/lib/api/types';
 import { useIsMobileDevice } from '@/lib/device';
+import { isInAppBrowser } from '@/lib/native/platform';
 import { buildPack, packId } from '@/lib/onboard/pack';
 import type { LngLat } from '@/lib/onboard/route';
 import { savePack } from '@/lib/onboard/store';
@@ -113,7 +114,12 @@ export function OnboardPrompt({
     if (!pack) return;
     // Caches the On-board page for offline use in the background (can take a while; nothing waits for it).
     void warmOfflineShell();
-    if (next === 'gps') router.push(`/onboard?start=gps#${encodeURIComponent(pack.id)}`);
+    if (next !== 'gps') return;
+    const url = `/onboard?start=gps#${encodeURIComponent(pack.id)}`;
+    // In the Android app's in-app browser a full page load hands the journey to the app (components/layout/AppHandoff).
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- deliberate full load, see above
+    if (isInAppBrowser()) window.location.assign(url);
+    else router.push(url);
   };
 
   if (!mobile) return null;

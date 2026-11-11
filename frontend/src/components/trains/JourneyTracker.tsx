@@ -8,6 +8,7 @@ import { api } from '@/lib/api/client';
 import { describeError } from '@/lib/api/errors';
 import type { Disruption, LiveStatus, TimetableSource, NearbyTrainsResponse, Punctuality, TrackGeometry, TrainSchedule, TrainStop } from '@/lib/api/types';
 import { providerData, useProvider } from '@/lib/api/useProvider';
+import { CardTitle, useCardCollapse } from '@/components/ui/CollapsibleCard';
 import { formatDelay, formatLocalTime, RUNNING_STATUS_LABELS, todayInIndia } from '@/lib/format';
 import { formatJourneyDate, parts, relativeDay } from '@/lib/journey/dates';
 import { formatKm, routeDistance, type RouteDistance } from '@/lib/journey/distance';
@@ -173,6 +174,9 @@ export function JourneyTracker({
   const selectFromMap = useCallback((sequence: number) => setSelection({ sequence, from: 'map' }), []);
 
   const relative = relativeDay(date, today);
+  const statusCard = useCardCollapse(true);
+  const routeCard = useCardCollapse(true);
+  const nearbyCard = useCardCollapse(false);
 
   /*
    * Layout: the two-column section (status + main | map) is its own container, and the sticky map column
@@ -181,10 +185,12 @@ export function JourneyTracker({
   return (
     <>
       <div className="rv-journey-layout">
-        <section className="rv-card rv-journey-status" aria-label="Journey status">
-          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <section className="rv-card rv-journey-status" aria-label="Journey status" {...statusCard.cardProps}>
+          <div className="rv-card-head d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div>
-              <h2 className="h5 mb-0">Journey status</h2>
+              <CardTitle open={statusCard.open} onToggle={statusCard.toggle}>
+                Journey status
+              </CardTitle>
               <div className="small text-faint">
                 Journey starting {formatJourneyDate(date)}
                 {relative === 'today' ? ' (today)' : ''}
@@ -251,9 +257,11 @@ export function JourneyTracker({
         </section>
 
         <div className="rv-journey-side">
-          <section className="rv-card mb-3" aria-label="Route map">
-            <div className="d-flex justify-content-between align-items-baseline gap-2 mb-2">
-              <h2 className="h5 mb-0">Route</h2>
+          <section className="rv-card mb-3" aria-label="Route map" {...routeCard.cardProps}>
+            <div className="rv-card-head d-flex justify-content-between align-items-baseline gap-2 mb-2">
+              <CardTitle open={routeCard.open} onToggle={routeCard.toggle}>
+                Route
+              </CardTitle>
               {live && live.location.type !== 'unknown' && live.phase !== 'future' && <LocationBadge type={live.location.type} passengers={live.location.contributors} />}
             </div>
             <JourneyMap
@@ -293,8 +301,10 @@ export function JourneyTracker({
 
         <div className="rv-journey-main">
           {live && live.phase !== 'current' ? (
-            <section className="rv-card" aria-label="Nearby trains on this route">
-              <h2 className="h5 mb-1">Nearby trains on this route</h2>
+            <section className="rv-card" aria-label="Nearby trains on this route" {...nearbyCard.cardProps}>
+              <CardTitle open={nearbyCard.open} onToggle={nearbyCard.toggle} head className="h5 mb-1">
+                Nearby trains on this route
+              </CardTitle>
               <p className="small text-muted-rv mb-0">
                 Shown for a journey in progress. {live.phase === 'future' ? 'This journey has not started yet.' : 'This journey date is in the past.'}
               </p>

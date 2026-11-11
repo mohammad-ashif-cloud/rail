@@ -8,6 +8,7 @@ import { formatLocalTime } from '@/lib/format';
 import { UNKNOWN_REASONS, distanceText, groupNearby, positionText, relativeLabel, type RelativeFilter, type SourceFilter } from '@/lib/trains/nearby';
 import { DemoBadge, LocationBadge } from '@/components/ui/Badges';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { CardTitle, useCardCollapse } from '@/components/ui/CollapsibleCard';
 
 export type NearbyState =
   | { state: 'idle' | 'loading'; data: null; error: null }
@@ -96,11 +97,14 @@ export function NearbyTrains({ state, filtered, onRefresh }: { state: NearbyStat
     });
   const data = state.state === 'done' ? state.data : null;
   const groups = groupNearby(filtered);
+  const card = useCardCollapse(false);
 
   return (
-    <section className="rv-card" aria-label="Nearby trains on this route">
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-        <h2 className="h5 mb-0">Nearby trains on this route</h2>
+    <section className="rv-card" aria-label="Nearby trains on this route" {...card.cardProps}>
+      <div className="rv-card-head d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <CardTitle open={card.open} onToggle={card.toggle}>
+          Nearby trains on this route
+        </CardTitle>
         <button type="button" className="btn btn-sm btn-rv-ghost" onClick={onRefresh} disabled={state.state === 'loading'} aria-label="Refresh nearby trains">
           <RefreshCw size={14} className={state.state === 'loading' ? 'rv-spin' : undefined} aria-hidden />
         </button>

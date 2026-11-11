@@ -1,6 +1,7 @@
 /* App shell: respects the Android status/navigation bars (edge-to-edge). */
 body {
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  /* The bottom inset is handled by the fixed tab bar (.rv-app-tabs). */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   background: var(--rv-bg);
 }
 /* The status bar is transparent: an opaque strip behind it so scrolled content does not show under the clock. */
@@ -19,3 +20,178 @@ body::before {
   gap: 0.75rem;
   padding: 0.85rem 0;
 }
+
+/* Bottom tab bar: the website sections open in the in-app browser; On-board is this screen. */
+.rv-app-main {
+  padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+}
+.rv-app-tabs {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 1010;
+  display: flex;
+  padding: 0.25rem env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--rv-surface);
+  border-top: 1px solid var(--rv-border-strong);
+}
+.rv-app-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.45rem 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--rv-text-muted);
+  font-size: 0.7rem;
+  line-height: 1.1;
+}
+.rv-app-tab:active {
+  background: var(--rv-accent-soft);
+}
+.rv-app-tab[aria-current='page'] {
+  color: var(--rv-accent);
+}
+
+/* Home screen (Home.tsx). */
+.rv-home-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rv-text-muted);
+}
+.rv-home-route-fields {
+  position: relative;
+  padding-left: 1.9rem;
+}
+/* The From ○ ⋮ ○ To connector on the left. */
+.rv-home-route-fields::before,
+.rv-home-route-fields::after {
+  content: '';
+  position: absolute;
+  left: 0.3rem;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--rv-text-muted);
+  border-radius: 50%;
+}
+.rv-home-route-fields::before { top: 1.05rem; }
+.rv-home-route-fields::after { bottom: 1.05rem; border-color: var(--rv-accent); }
+.rv-home-route-line {
+  position: absolute;
+  left: calc(0.3rem + 5px);
+  top: 2rem;
+  bottom: 2rem;
+  border-left: 2px dotted var(--rv-border-strong);
+}
+.rv-home-route-divider {
+  position: relative;
+  height: 1px;
+  margin: 0.15rem 0;
+  background: var(--rv-border-strong);
+}
+.rv-home-swap {
+  position: absolute;
+  right: 3.25rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  border: 1px solid var(--rv-border-strong);
+  background: var(--rv-bg);
+  color: var(--rv-accent);
+  z-index: 2;
+}
+.rv-home-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3.2rem;
+}
+.rv-home-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.6rem 0;
+  border: 0;
+  background: none;
+  color: var(--rv-text);
+  font-size: 1.05rem;
+}
+.rv-home-input::placeholder { color: var(--rv-text-muted); }
+.rv-home-input:focus { outline: none; }
+.rv-home-field:focus-within { box-shadow: inset 0 -2px 0 var(--rv-accent); }
+.rv-home-clear {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--rv-text-muted);
+}
+.rv-home-suggestions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  max-height: 18rem;
+  overflow-y: auto;
+  border: 1px solid var(--rv-border-strong);
+  border-radius: var(--rv-radius-sm);
+  background: var(--rv-surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.rv-home-suggestions button {
+  display: block;
+  width: 100%;
+  padding: 0.6rem 0.85rem;
+  border: 0;
+  border-bottom: 1px solid var(--rv-border);
+  background: none;
+  color: var(--rv-text);
+  text-align: left;
+}
+.rv-home-suggestions li:last-child button { border-bottom: 0; }
+.rv-home-suggestions button:active { background: var(--rv-accent-soft); }
+.rv-home-route .btn-rv { padding: 0.7rem; font-weight: 600; font-size: 1.05rem; }
+.rv-home-search {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+.rv-home-search-icon { flex-shrink: 0; color: var(--rv-accent); display: grid; place-items: center; width: 2rem; }
+.rv-home-search-btn {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  flex-shrink: 0;
+  padding: 0;
+  border-radius: var(--rv-radius-sm);
+}
+.rv-home-recent li + li { border-top: 1px solid var(--rv-border); }
+.rv-home-recent button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 0;
+  border: 0;
+  background: none;
+  color: var(--rv-text);
+  text-align: left;
+}
+.rv-home-recent-chevron { color: var(--rv-accent); }
