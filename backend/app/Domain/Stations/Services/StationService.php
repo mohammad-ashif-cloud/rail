@@ -2,6 +2,7 @@
 
 namespace App\Domain\Stations\Services;
 
+use App\Domain\Railway\Support\Geo;
 use App\Domain\Railway\Support\RailwayClock;
 use App\Domain\Routes\Models\TrainRoute;
 use App\Domain\Stations\Models\Station;
@@ -30,6 +31,36 @@ class StationService
             ->orderByRaw('case when code = ? then 0 when name like ? then 1 else 2 end', [$code, $prefix])
             ->orderBy('name')
             ->paginate($filters['per_page'] ?? 20);
+    }
+
+    /**
+     * Passenger stations (at least one train halts there) within `$radiusKm` of a point, closest first, with the
+     * straight-line distance to the station's dataset coordinates.
+     *
+     * @return Collection<int, array{station: Station, distance_km: float}>
+     */
+    public function nearby(float $lat, float $lng, float $radiusKm, int $limit): Collection
+    {
+        $dLat = $radiusKm / 111.32;
+        $kx = cos(deg2rad($lat));
+        $dLng = $radiusKm / (111.32 * max($kx, 0.01));
+
+        // Order by an equirectangular distance (portable SQL) and fetch a margin; the great-circle distance below
+        // decides inclusion and order.
+        return Station::query()
+            ->withCoordinates()
+            ->whereBetween('latitude', [$lat - $dLat, $lat + $dLat])
+            ->whereBetween('longitude', [$lng - $dLng, $lng + $dLng])
+            ->whereHas('stops', fn ($q) => $q->halting())
+            ->orderByRaw('((latitude - ?) * (latitude - ?)) + ((longitude - ?) * ?) * ((longitude - ?) * ?)', [$lat, $lat, $lng, $kx, $lng, $kx])
+            ->orderBy('code')
+            ->limit($limit * 2 + 10)
+            ->get()
+            ->map(fn (Station $s) => ['station' => $s, 'distance_km' => Geo::distanceKm($lat, $lng, $s->latitude, $s->longitude)])
+            ->filter(fn ($row) => $row['distance_km'] <= $radiusKm)
+            ->sortBy([['distance_km', 'asc'], [fn ($a, $b) => $a['station']->code <=> $b['station']->code]])
+            ->take($limit)
+            ->values();
     }
 
     public function findByCode(string $code): ?Station

@@ -152,7 +152,9 @@ body::before {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 .rv-home-suggestions button {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   width: 100%;
   padding: 0.6rem 0.85rem;
   border: 0;
@@ -195,3 +197,24 @@ body::before {
   text-align: left;
 }
 .rv-home-recent-chevron { color: var(--rv-accent); }
+
+.rv-home-suggestions-head {
+  padding: 0.5rem 0.85rem 0.2rem;
+  color: var(--rv-text-faint);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.rv-home-suggestions-note {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.85rem;
+  border-bottom: 1px solid var(--rv-border);
+  color: var(--rv-text-muted);
+  font-size: 0.85rem;
+}
+.rv-home-accent { color: var(--rv-accent); }
+/* Search history (last five trains): a taller list like the train rows elsewhere. */
+.rv-home-history .rv-home-recent button { min-height: 3.4rem; font-size: 1rem; }

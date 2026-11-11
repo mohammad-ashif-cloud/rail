@@ -7,6 +7,7 @@ use App\Domain\Stations\Models\Station;
 use App\Domain\Stations\Services\StationLiveBoardService;
 use App\Domain\Stations\Services\StationService;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\NearbyStationsRequest;
 use App\Http\Requests\Api\V1\SearchRequest;
 use App\Http\Requests\Api\V1\StationBoardRequest;
 use App\Http\Resources\V1\StationResource;
@@ -21,6 +22,29 @@ class StationController extends Controller
     public function search(SearchRequest $request): AnonymousResourceCollection
     {
         return StationResource::collection($this->stations->search($request->validated()));
+    }
+
+    /**
+     * Stations near a position (the Android app's "Near you" suggestions). The position is used for this query only:
+     * it is not stored or logged, and the answer is never cached by browsers or proxies.
+     */
+    public function nearby(NearbyStationsRequest $request): JsonResponse
+    {
+        $f = $request->validated();
+        $radius = (float) ($f['radius_km'] ?? 25);
+        $rows = $this->stations->nearby((float) $f['latitude'], (float) $f['longitude'], $radius, (int) ($f['limit'] ?? 5));
+
+        return response()->json([
+            'data' => $rows->map(fn ($r) => [
+                ...(new StationResource($r['station']))->resolve($request),
+                'distance_km' => round($r['distance_km'], 1),
+            ])->all(),
+            'meta' => [
+                'count' => $rows->count(),
+                'radius_km' => $radius,
+                'distance_note' => 'Straight-line distance to the station coordinates in the dataset, not a walking or road distance.',
+            ],
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function show(string $code): JsonResponse

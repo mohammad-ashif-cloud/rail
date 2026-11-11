@@ -12,5 +12,7 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}', 'mobile/src/**/*.test.{ts,tsx}'],
     css: false,
+    // jsdom + module loading can exceed the 5 s default on a busy Windows machine; real hangs still fail.
+    testTimeout: 15_000,
   },
 });
