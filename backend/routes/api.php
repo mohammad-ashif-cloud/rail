@@ -62,6 +62,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
 
     Route::prefix('stations')->controller(StationController::class)->group(function () {
         Route::get('search', 'search')->middleware('throttle:search');
+        Route::get('nearby', 'nearby')->middleware('throttle:search');
         Route::get('{code}', 'show');
         Route::get('{code}/live', 'live');
     });

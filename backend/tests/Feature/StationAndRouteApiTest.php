@@ -32,6 +32,38 @@ class StationAndRouteApiTest extends TestCase
             ->assertJsonPath('data.trains_calling', 1);
     }
 
+    public function test_nearby_lists_halting_stations_closest_first_and_is_never_cached(): void
+    {
+        $this->makeLine('90001'); // TAAA (20, 75), TBBB (21, 76), TPAS (21.5, 76.5, pass-through only), TCCC (22, 77)
+
+        $response = $this->getJson('/api/v1/stations/nearby?latitude=21.3&longitude=76.3&radius_km=50')
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonCount(1, 'data')
+            // TPAS is closer but no train halts there.
+            ->assertJsonPath('data.0.code', 'TBBB')
+            ->assertJsonPath('meta.radius_km', 50);
+        $this->assertEqualsWithDelta(45.5, $response->json('data.0.distance_km'), 1.0);
+
+        // Once a train halts at TPAS it becomes a passenger station and comes first.
+        $this->makeTrain('90003', [['TPAS', 21.5, 76.5, null, '09:00:00'], ['TZZZ', 23, 78, '10:00:00', null]]);
+        $this->getJson('/api/v1/stations/nearby?latitude=21.3&longitude=76.3&radius_km=50')
+            ->assertOk()
+            ->assertJsonPath('data.0.code', 'TPAS')
+            ->assertJsonPath('data.1.code', 'TBBB');
+
+        $this->getJson('/api/v1/stations/nearby?latitude=21.3&longitude=76.3&radius_km=50&limit=1')->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/stations/nearby?latitude=25&longitude=80')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_nearby_validates_the_position(): void
+    {
+        $this->getJson('/api/v1/stations/nearby')->assertStatus(422);
+        $this->getJson('/api/v1/stations/nearby?latitude=91&longitude=76')->assertStatus(422);
+        $this->getJson('/api/v1/stations/nearby?latitude=21&longitude=76&radius_km=500')->assertStatus(422);
+        $this->getJson('/api/v1/stations/nearby?latitude=21&longitude=76&limit=50')->assertStatus(422);
+    }
+
     public function test_missing_station_returns_404(): void
     {
         $this->getJson('/api/v1/stations/NOPE')->assertNotFound()->assertJsonPath('error.code', 'not_found');

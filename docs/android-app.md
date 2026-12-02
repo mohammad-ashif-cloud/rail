@@ -29,9 +29,18 @@ labelled, and the timetable fallback is labelled as timetable.
 
 `mobile/src/Home.tsx`, bundled like On-board. From/To stations (with swap) open `/routes?from=…&to=…`; the train
 field opens `/trains/<number>` (or `/trains?q=…`); the departure board field opens `/stations/<code>` (or
-`/stations?q=…`). Suggestions come from the API (`/stations/search`, `/trains/search`) and need a connection. Recent
-searches are kept in this phone's `localStorage` only (`mobile/src/recent.ts`, at most 8). Home and On-board stay
-mounted when switching tabs, so GPS tracking is never interrupted.
+`/stations?q=…`). Suggestions come from the API (`/stations/search`, `/trains/search`) and need a connection. Home
+and On-board stay mounted when switching tabs, so GPS tracking is never interrupted.
+
+- **Search history:** the last 5 trains opened (number, name, origin - destination), newest first. A number typed
+  without picking a suggestion is looked up (`/trains/{number}`) for its name and route.
+- **Station fields** (From, To, departure board), tapped empty: the last 5 stations picked ("Recent") and "Near you":
+  up to 5 passenger stations within 25 km (`GET /api/v1/stations/nearby`, stations where at least one train halts),
+  with the straight-line distance to the station's dataset coordinates. The position is requested only after a tap
+  on "Show stations near me" (or automatically once location access was granted), is one fresh fix (no tracking, no
+  notification; `currentPosition` in `src/lib/native/location.ts`), and is rounded to 3 decimals (about 100 m)
+  before it is sent. The server uses it for that query only and answers `Cache-Control: private, no-store`.
+- History is kept in this phone's `localStorage` only (`mobile/src/recent.ts`).
 
 On phones the website's train page uses the On-board look: the Stations card lists halts, each with a collapsible
 "N stations without stop" group (the group holding the last reported point or the station selected on the map opens

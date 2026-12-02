@@ -70,6 +70,47 @@ export async function watchLocation(onFix: (fix: Fix) => void, onError: (error: 
   return () => navigator.geolocation.clearWatch(id);
 }
 
+/**
+ * One position for a lookup (e.g. stations near me), then location is released: no tracking. In the app, a
+ * foreground-only watcher (no `backgroundMessage`: no location service, no notification) that waits for a
+ * fresh fix (a last-known one can be hours old and far away). Rejects with a `LocationError`.
+ */
+export function currentPosition(timeoutMs = 20_000): Promise<{ lat: number; lng: number }> {
+  if (isNativeApp()) {
+    return new Promise((resolve, reject) => {
+      let id: string | null = null;
+      let done = false;
+      const finish = (result: { lat: number; lng: number } | LocationError) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (id) void BackgroundGeolocation.removeWatcher({ id });
+        if (typeof result === 'string') reject(result);
+        else resolve(result);
+      };
+      const timer = setTimeout(() => finish('no-signal'), timeoutMs);
+      BackgroundGeolocation.addWatcher({ requestPermissions: true, stale: false, distanceFilter: 0 }, (location, error) => {
+        if (error) finish(error.code === 'NOT_AUTHORIZED' ? 'denied' : 'no-signal');
+        else if (location) finish({ lat: location.latitude, lng: location.longitude });
+      })
+        .then((watcherId) => {
+          id = watcherId;
+          if (done) void BackgroundGeolocation.removeWatcher({ id: watcherId });
+        })
+        .catch(() => finish('unavailable'));
+    });
+  }
+
+  if (!('geolocation' in navigator)) return Promise.reject<{ lat: number; lng: number }>('unavailable');
+  return new Promise((resolve, reject) =>
+    navigator.geolocation.getCurrentPosition(
+      (position) => resolve({ lat: position.coords.latitude, lng: position.coords.longitude }),
+      (error) => reject(error.code === error.PERMISSION_DENIED ? 'denied' : 'no-signal'),
+      { enableHighAccuracy: false, timeout: timeoutMs, maximumAge: 5 * 60_000 },
+    ),
+  );
+}
+
 /** Opens the app's system settings (native only), for a refused location permission. */
 export function openLocationSettings(): void {
   if (isNativeApp()) void BackgroundGeolocation.openSettings();
